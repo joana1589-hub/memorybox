@@ -733,7 +733,7 @@ const fatorLote = (l, P) => l.tamanho === '15x20' && P === '10x15' ? 0.5 : 1;
 function lotes() {
   const out = [];
   for (const r of S.config.rolos) { const n = num(r.iniciais), fr = num(r.fotos); if (!(n > 0 && fr > 0)) continue;
-    out.push({ id: 'ini:' + r.id, nome: r.nome || 'Rolo', tamanho: tamRolo(r), data: '', rolos: n, fr, fotos: n * fr, cf: num(r.preco) / fr, inicial: true }); }
+    out.push({ id: 'ini:' + r.id, nome: r.nome || 'Rolo', tamanho: tamRolo(r), data: '', rolos: n, fr, fotos: n * fr, cf: num(r.preco) / (n * fr), inicial: true }); }   // preço = total pago por esses rolos (como nas compras)
   for (const c of S.compras) { if (c.tipo !== 'Rolo') continue;
     const r = S.config.rolos.find(x => x.id === c.roloId), tam = c.tamanho || tamRolo(r), fr = num(c.fotosRolo) || num(r && r.fotos) || FOTOS_ROLO[tam], n = num(c.quantidade);
     if (!(n > 0 && fr > 0)) continue;
@@ -2498,10 +2498,10 @@ function desenharCfg() {
   $('cfgHoraExtra').value = c.horaExtra ? fmtIn(c.horaExtra) : '';
   $('cfgRolos').innerHTML = c.rolos.map((r, i) => `<div class="rolo-bloco">
     <div class="two"><input data-r="${i}" data-f="nome" value="${esc(r.nome)}" placeholder="Nome do rolo"><select data-r="${i}" data-f="tamanho">${TAMANHOS.map(t => `<option ${t === tamRolo(r) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-    <div class="edit-line rolo"><label class="mini">Preço (€)<input data-r="${i}" data-f="preco" inputmode="decimal" value="${esc(fmtIn(r.preco))}"></label>
+    <div class="edit-line rolo"><label class="mini">Preço total pago (€)<input data-r="${i}" data-f="preco" inputmode="decimal" value="${esc(fmtIn(r.preco))}"></label>
     <label class="mini">Fotos/rolo<input data-r="${i}" data-f="fotos" inputmode="numeric" value="${esc(r.fotos)}"></label>
     <label class="mini">Rolos no início<input data-r="${i}" data-f="iniciais" inputmode="numeric" value="${esc(r.iniciais ?? 1)}"></label><button class="x" data-rdel="${i}" aria-label="Remover rolo">×</button></div>
-    <div class="hint">Custo por foto: ${eur4(custoFoto({ preco: num(r.preco), fotos: num(r.fotos) }))}</div></div>`).join('');
+    <div class="hint">${num(r.iniciais) && num(r.fotos) ? `${fotosN(num(r.iniciais) * num(r.fotos))} fotos · cada foto fica a <b>${eur4(num(r.preco) / (num(r.iniciais) * num(r.fotos)))}</b>` : ''}</div></div>`).join('');
   $('cfgInv').innerHTML = c.investimento.map((it, i) => `<div class="edit-line">
     <input data-i="${i}" data-f="nome" value="${esc(it.nome)}"><input data-i="${i}" data-f="valor" inputmode="decimal" value="${esc(fmtIn(it.valor))}">
     <button class="x" data-idel="${i}">×</button></div>`).join('');
