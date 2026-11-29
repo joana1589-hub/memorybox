@@ -186,3 +186,96 @@ function valor_(v) {
   return null;
 }
 function valorObj_(f) { const o = {}; Object.keys(f).forEach(k => o[k] = valor_(f[k])); return o; }
+
+// ═════════════════════════ GOOGLE SHEETS (cópia automática) ═════════════════════════
+// Copia tudo para uma folha de cálculo (só leitura: mudar a folha não muda a app).
+// Primeira vez: escolher "instalarSheets" e Executar. Depois atualiza-se sozinha a cada hora.
+const EMAIL_PARTILHA = '';   // email com quem partilhar a folha (só na cópia instalada no Apps Script, não no GitHub)
+
+function instalarSheets() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'exportarSheets').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('exportarSheets').timeBased().everyHours(1).create();
+  const url = exportarSheets();
+  Logger.log('Pronto! Folha: ' + url + ' — atualiza-se sozinha a cada hora.');
+}
+
+function folha_() {
+  const props = PropertiesService.getScriptProperties();
+  let id = props.getProperty('SHEET_ID'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create('MemoryBox — dados (atualiza sozinha)');
+    props.setProperty('SHEET_ID', ss.getId());
+    if (EMAIL_PARTILHA) try { ss.addEditor(EMAIL_PARTILHA); } catch (e) { Logger.log('Não consegui partilhar: ' + e); }
+  }
+  return ss;
+}
+
+function escrever_(ss, nome, cab, linhas, larg) {
+  let sh = ss.getSheetByName(nome) || ss.insertSheet(nome);
+  sh.clear();
+  const dados = [cab, ...linhas];
+  sh.getRange(1, 1, dados.length, cab.length).setValues(dados.map(l => cab.map((_, i) => l[i] == null ? '' : l[i])));
+  sh.getRange(1, 1, 1, cab.length).setFontWeight('bold').setBackground('#2b1d33').setFontColor('#ffffff');
+  sh.setFrozenRows(1);
+  (larg || []).forEach((w, i) => w && sh.setColumnWidth(i + 1, w));
+  return sh;
+}
+
+function exportarSheets() {
+  const n = v => Number(v) || 0, r2 = v => Math.round(v * 100) / 100;
+  const doc = pedir_(BASE + '/memorybox/v1'), cfg = valorObj_(doc.fields || {}).config || {};
+  const P = cfg.pessoas || ['Joana', 'Eliana'];
+  const servicos = listar_('memorybox/v1/servicos').sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
+  const compras = listar_('memorybox/v1/compras').sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
+  const hoje = Utilities.formatDate(new Date(), 'Europe/Lisbon', 'yyyy-MM-dd');
+  const dataPT = d => d ? String(d).split('-').reverse().join('/') : '';
+  const ESTADO = s => { const e = s.estado || 'confirmado'; if (e === 'orcamento') return s.orcFase === 'pedido' ? 'Pedido de orçamento' : 'Orçamento enviado'; if (e === 'cancelado') return s.orcFase === 'recusado' ? 'Recusado' : 'Cancelado'; return s.tipo === 'venda' ? 'Venda de impressões' : 'Confirmado'; };
+  const conta = s => (s.estado || 'confirmado') === 'confirmado';
+  const pagoDe = s => (s.pagamentos || []).length ? s.pagamentos.reduce((a, x) => a + n(x.valor), 0) : n(s.pago);
+  const ss = folha_();
+
+  // Serviços
+  escrever_(ss, 'Serviços', ['Data', 'Hora', 'Estado', 'Evento', 'Cliente', 'Telefone', 'Local', 'Tamanho', 'Nº fotos', 'Valor (€)', 'Já recebido (€)', 'Falta receber (€)', 'Deslocação (€)', 'Km (ida)', 'Opção escolhida', 'Observação'],
+    servicos.map(s => [dataPT(s.data), s.hora || '', ESTADO(s), s.evento || '', s.cliente || '', s.telefone || '', s.localidade || '', s.tamanho || '', n(s.fotos), r2(n(s.recebido)),
+      conta(s) ? r2(pagoDe(s)) : 0, conta(s) ? r2(Math.max(0, n(s.recebido) - pagoDe(s))) : 0, r2(n(s.custoDesloc)), n(s.km), s.opcaoNome || '', s.obs || '']),
+    [90, 55, 140, 200, 140, 110, 110, 70, 70, 80, 100, 100, 95, 70, 160, 220]);
+
+  // Pagamentos (com a divisão)
+  const pags = [];
+  servicos.filter(conta).forEach(s => {
+    if ((s.pagamentos || []).length) s.pagamentos.forEach(x => pags.push([dataPT(x.data || s.data), s.evento || '', r2(n(x.valor)), r2(n(x.p1)), r2(n(x.p2)), r2(n(x.inv)), r2(n(x.fundo))]));
+    else if (n(s.pago)) pags.push([dataPT(s.data), s.evento || '', r2(n(s.pago)), '', '', r2(n(s.abater)), '']);
+  });
+  escrever_(ss, 'Pagamentos', ['Data', 'Serviço', 'Valor (€)', P[0] + ' (€)', P[1] + ' (€)', 'Investimento (€)', 'Fundo de maneio (€)'], pags, [90, 220, 90, 90, 90, 110, 130]);
+
+  // Compras e rolos
+  const compRows = compras.map(c => c.tipo === 'Fotos gastas'
+    ? [dataPT(c.data), 'Fotos gastas', c.descricao || '', c.tamanho || '', '', '', -n(c.fotos), 0, 0, 0, c.obs || '']
+    : [dataPT(c.data), c.tipo || '', c.descricao || '', c.tipo === 'Rolo' ? (c.tamanho || '') : '', c.tipo === 'Rolo' ? n(c.quantidade) : '', c.tipo === 'Rolo' ? n(c.fotosRolo) : '',
+       c.tipo === 'Rolo' ? n(c.quantidade) * n(c.fotosRolo) : '', r2(n(c.total)), r2(n(c.p1)), r2(n(c.p2)), c.obs || '']);
+  (cfg.rolos || []).filter(r => n(r.iniciais)).forEach(r => compRows.unshift(['(já tinham)', 'Rolo', r.nome || '', r.tamanho || '', n(r.iniciais), n(r.fotos), n(r.iniciais) * n(r.fotos), r2(n(r.preco)), '', '', 'Rolos de antes da app']));
+  escrever_(ss, 'Compras e rolos', ['Data', 'Tipo', 'Descrição', 'Tamanho', 'Nº rolos', 'Fotos/rolo', 'Fotos', 'Total (€)', P[0] + ' (€)', P[1] + ' (€)', 'Observação'], compRows, [90, 100, 200, 70, 70, 75, 70, 80, 80, 80, 200]);
+
+  // Resumo
+  const conf = servicos.filter(conta), recebido = conf.reduce((a, s) => a + pagoDe(s), 0), porReceber = conf.reduce((a, s) => a + Math.max(0, n(s.recebido) - pagoDe(s)), 0);
+  const investimento = (cfg.investimento || []).reduce((a, i) => a + n(i.valor), 0), totCompras = compras.reduce((a, c) => a + n(c.total), 0);
+  const desl = conf.filter(s => s.data && s.data <= hoje).reduce((a, s) => a + n(s.custoDesloc), 0);
+  const soma = k => pags.reduce((a, l) => a + (Number(l[k]) || 0), 0);
+  const res = [
+    ['Atualizado em', Utilities.formatDate(new Date(), 'Europe/Lisbon', 'dd/MM/yyyy HH:mm')],
+    ['', ''],
+    ['Já recebido (€)', r2(recebido)], ['Ainda por receber (€)', r2(porReceber)],
+    ['Investimento inicial (€)', r2(investimento)], ['Compras (€)', r2(totCompras)], ['Deslocações já feitas (€)', r2(desl)],
+    ['Lucro = recebido − gastos (€)', r2(recebido - investimento - totCompras - desl)],
+    ['', ''],
+    ['Para o investimento (€)', r2(soma(5))], ['Fundo de maneio (€)', r2(soma(6))], [P[0] + ' (€)', r2(soma(3))], [P[1] + ' (€)', r2(soma(4))],
+    ['', ''],
+    ['Serviços confirmados', conf.filter(s => s.tipo !== 'venda').length], ['Vendas de impressões', conf.filter(s => s.tipo === 'venda').length],
+    ['Orçamentos em aberto', servicos.filter(s => s.estado === 'orcamento').length],
+    ['', ''], ['Esta folha é só uma cópia: as alterações fazem-se na app.', '']];
+  const sh = escrever_(ss, 'Resumo', ['MemoryBox', ''], res, [240, 140]);
+  ss.setActiveSheet(sh); ss.moveActiveSheet(1);
+  const f1 = ss.getSheetByName('Folha1') || ss.getSheetByName('Sheet1'); if (f1 && ss.getSheets().length > 1) ss.deleteSheet(f1);
+  return ss.getUrl();
+}
