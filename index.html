@@ -324,7 +324,7 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
       <div class="sub" id="r-lucro-sub"></div>
     </div>
     <div class="grid">
-      <div class="stat"><div class="lbl">Total recebido</div><div class="val" id="r-recebido"></div></div>
+      <div class="stat"><div class="lbl">Já recebido</div><div class="val" id="r-recebido"></div></div>
       <div class="stat"><div class="lbl">Total de fotos</div><div class="val" id="r-fotos"></div></div>
       <div class="stat"><div class="lbl">Custo das fotos</div><div class="val" id="r-custo"></div></div>
       <div class="stat"><div class="lbl">Margem</div><div class="val" id="r-margem"></div></div>
@@ -378,8 +378,9 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
     <div id="listaServicos"></div>
     <div class="card how">
       <b>Como funciona:</b> Cada serviço tem um estado: <b>Orçamento</b> (ainda não conta), <b>Confirmado</b> (conta nos totais e no stock) ou <b>Cancelado</b>.
-      “Já recebido” mostra o que falta receber. “Quero abater” = quanto queres usar para recuperar o investimento; o “abate real” é limitado ao que ainda falta recuperar.
-      “Fica para dividir” = Valor − Abate real, dividido 50% / 50%. O custo das fotos e da deslocação servem para calcular o lucro do serviço.
+      Só conta como recebido o dinheiro que já entrou (sinal e pagamentos) — um serviço aceite mas por pagar fica em “Por receber”.
+      Enquanto falta recuperar o investimento, o que entra divide-se em 3: uma parte para cada sócia e uma para abater ao investimento. Depois de recuperado, divide-se 50% / 50%.
+      O custo das fotos e da deslocação servem para calcular o lucro do serviço.
     </div>
   </section>
 
@@ -735,7 +736,7 @@ function calcular() {
   const ordem = [...S.servicos].sort((a, b) => (a.data || '').localeCompare(b.data || '') || (a.criado || 0) - (b.criado || 0));
   let falta = investimento;
   const linhas = {};
-  const T = { recebido: 0, fotos: 0, custo: 0, desl: 0, km: 0, lucro: 0, abate: 0, dividir: 0, p1: 0, p2: 0, receber: 0, orc: 0 };
+  const T = { recebido: 0, valor: 0, fotos: 0, custo: 0, desl: 0, km: 0, lucro: 0, abate: 0, dividir: 0, p1: 0, p2: 0, receber: 0, orc: 0 };
   for (const s of ordem) {
     const rolo = cfg.rolos.find(r => r.id === s.roloId);
     const cf = rolo ? custoFoto(rolo) : num(s.custoFotoGuardado);
@@ -745,19 +746,25 @@ function calcular() {
     const lucro = recebido - custo - desl;
     const margem = recebido ? lucro / recebido : 0;
     const conta = ativo(s);   // orçamentos e cancelados não contam nos totais nem abatem
-    const abateReal = conta ? Math.max(0, Math.min(num(s.abater), r2(falta), recebido)) : 0;
+    // só conta o dinheiro que já entrou: o que está aceite mas por pagar não se divide nem abate
+    const pago = conta ? Math.max(0, Math.min(pagoDe(s), recebido || pagoDe(s))) : 0;
+    // abate: enquanto falta recuperar o investimento, 1/3 do que entrou (as outras 2 partes, uma para cada);
+    // se no serviço foi escrito um valor à mão, usa esse
+    const manual = s.abaterManual === true || (s.abaterManual == null && num(s.abater) > 0);
+    const querAbater = manual ? num(s.abater) : pago / 3;
+    const abateReal = conta ? r2(Math.max(0, Math.min(querAbater, r2(falta), pago))) : 0;
     falta = r2(falta - abateReal);
-    const dividir = recebido - abateReal;
+    const dividir = r2(pago - abateReal);
     const receber = conta ? Math.max(0, r2(recebido - pagoDe(s))) : 0;
-    const L = { rolo, cf, custo, desl, lucro, margem, abateReal, dividir, p1: dividir / 2, p2: dividir / 2, faltaDepois: falta, conta, receber };
+    const L = { rolo, cf, custo, desl, lucro, margem, pago, abateReal, abateManual: manual, dividir, p1: dividir / 2, p2: dividir / 2, faltaDepois: falta, conta, receber };
     linhas[s.id] = L;
     if (estadoDe(s) === 'orcamento') T.orc++;
     if (!conta) continue;
     T.receber += receber;
-    T.recebido += recebido; T.fotos += fotos; T.custo += custo; T.desl += desl; T.km += num(s.km) * 2 * (num(s.deslocacoes) || 1) * (s.km ? 1 : 0); T.lucro += lucro;
+    T.recebido += pago; T.valor += recebido; T.fotos += fotos; T.custo += custo; T.desl += desl; T.km += num(s.km) * 2 * (num(s.deslocacoes) || 1) * (s.km ? 1 : 0); T.lucro += lucro;
     T.abate += abateReal; T.dividir += dividir; T.p1 += L.p1; T.p2 += L.p2;
   }
-  T.margem = T.recebido ? T.lucro / T.recebido : 0;
+  T.margem = T.valor ? T.lucro / T.valor : 0;
   const compras = S.compras.reduce((a, c) => ({ total: a.total + num(c.total), p1: a.p1 + num(c.p1), p2: a.p2 + num(c.p2) }), { total: 0, p1: 0, p2: 0 });
   return { investimento, recuperado: T.abate, falta: Math.max(0, r2(investimento - T.abate)), T, linhas, ordem, compras };
 }
@@ -843,10 +850,12 @@ function render() {
   $('r-bar').style.width = (C.investimento ? Math.min(100, C.recuperado / C.investimento * 100) : 0) + '%';
   $('r-falta').textContent = C.falta > 0 ? `Falta recuperar ${eur(C.falta)}` : 'Investimento todo recuperado 🎉';
   $('r-pessoas').innerHTML = `
+    <div class="row"><span class="k">Já recebido</span><span class="v">${eur(C.T.recebido)}</span></div>
+    <div class="row"><span class="k">Para o investimento ${C.falta > 0 ? '(⅓ enquanto falta)' : ''}</span><span class="v">${eur(C.recuperado)}</span></div>
     <div class="row"><span class="k">Fica para dividir</span><span class="v">${eur(C.T.dividir)}</span></div>
     <div class="row"><span class="k">${esc(P[0])}</span><span class="v">${eur(C.T.p1)}</span></div>
     <div class="row"><span class="k">${esc(P[1])}</span><span class="v">${eur(C.T.p2)}</span></div>
-    <div class="row"><span class="k">${esc(invPor)} — investimento recuperado</span><span class="v">${eur(C.recuperado)}</span></div>`;
+    ${C.T.receber ? `<div class="row"><span class="k">Ainda por receber (não conta)</span><span class="v" style="color:var(--warn)">${eur(C.T.receber)}</span></div>` : ''}`;
   $('r-compras').innerHTML = `
     <div class="row"><span class="k">Total</span><span class="v">${eur(C.compras.total)}</span></div>
     <div class="row"><span class="k">Pago pela ${esc(P[0])}</span><span class="v">${eur(C.compras.p1)}</span></div>
@@ -1876,7 +1885,7 @@ function formServico(s) {
     <div class="two"><div><label>Carro</label>${htmlCarros('fCarro', s.carroId)}</div>
     <div><label>Nº de deslocações</label><input id="fDesl" inputmode="numeric" value="${esc(s.deslocacoes || 1)}"></div></div>
     <div class="hint">Cada deslocação conta ida e volta${S.config.carros.length ? '' : ' · <b>Ainda não há carros — adiciona-os em Ajustes</b>'}.</div>
-    <label>Quero abater ao investimento (€)</label><input id="fAbater" inputmode="decimal" value="${esc(fmtIn(s.abater))}" placeholder="0">
+    <label>Abater ao investimento (€)</label><input id="fAbater" inputmode="decimal" value="${esc(s.abaterManual === true || (s.abaterManual == null && num(s.abater) > 0) ? fmtIn(s.abater) : '')}" placeholder="Automático: ⅓ do que já entrou">
     <div class="hint" id="fFaltaHint"></div>
     <label>Observação</label><input id="fObs" value="${esc(s.obs)}">
     <div class="preview" id="fPrev"></div>
@@ -1886,7 +1895,7 @@ function formServico(s) {
       $('fSinalInfo').textContent = pct && v ? `= ${eur(r2(v * pct / 100))}` : pct && $('fModoOps').style.display !== 'none' ? 'do valor escolhido' : ''; }
     // simula o cálculo com os valores do formulário
     const dsl = custoDeslocacao(kmValidos(), $('fCarro').value, $('fDesl').value);
-    const tmp = { ...s, id: s.id || '__novo', criado: s.criado || Date.now(), data: $('fData').value, roloId: $('fRolo').value, recebido: num($('fRec').value), fotos: num($('fFotos').value), abater: num($('fAbater').value), custoDesloc: dsl.custo, estado: estadoAtual, pago: num($('fPago').value) };
+    const tmp = { ...s, id: s.id || '__novo', criado: s.criado || Date.now(), data: $('fData').value, roloId: $('fRolo').value, recebido: num($('fRec').value), fotos: num($('fFotos').value), abater: num($('fAbater').value), abaterManual: $('fAbater').value.trim() !== '', custoDesloc: dsl.custo, estado: estadoAtual, pago: num($('fPago').value) };
     const outros = tmp.data ? S.servicos.filter(x => x.id !== s.id && x.data === tmp.data && estadoDe(x) !== 'cancelado') : [];
     $('fChoque').innerHTML = outros.length && estadoAtual !== 'cancelado' ? `<div class="choque">⚠️ Já têm neste dia: ${outros.map(x => `<b>${esc(x.evento || 'evento')}</b>${x.hora ? ' às ' + x.hora : ''} (${etiqueta(x).txt.toLowerCase()})`).join(', ')}.</div>` : '';
     $('fEstadoHint').textContent = estadoAtual === 'orcamento' ? 'Orçamento: fica no separador Orçamentos e não conta nos totais. Quando o cliente aceitar, escolhe Confirmado.' : estadoAtual === 'cancelado' ? 'Cancelado: não conta nos totais.' : '';
@@ -1904,7 +1913,8 @@ function formServico(s) {
       <div class="row"><span class="k">Custo das fotos</span><span class="v">${eur(L.custo)}</span></div>
       ${kmValidos() ? `<div class="row"><span class="k">Deslocação (${Math.round(dsl.kmTotal)} km${dsl.litros ? ' · ' + dsl.litros.toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' L' : ''})</span><span class="v">${dsl.aviso ? `<span style="color:var(--bad)">${esc(dsl.aviso)}</span>` : eur(dsl.custo)}</span></div>` : ''}
       <div class="row"><span class="k">Lucro do serviço</span><span class="v">${eur(L.lucro)} · ${pct(L.margem)}</span></div>
-      ${L.conta ? `<div class="row"><span class="k">Abate real</span><span class="v">${eur(L.abateReal)}</span></div>` : ''}
+      ${L.conta ? `<div class="row"><span class="k">Já entrou</span><span class="v">${eur(L.pago)}</span></div>
+      <div class="row"><span class="k">Para o investimento${L.abateManual ? '' : ' (⅓)'}</span><span class="v">${eur(L.abateReal)}</span></div>` : ''}
       <div class="row"><span class="k">Fica para dividir</span><span class="v">${eur(L.dividir)}</span></div>
       <div class="row"><span class="k">${esc(P[0])} / ${esc(P[1])}</span><span class="v">${eur(L.p1)} / ${eur(L.p2)}</span></div>`;
   };
@@ -2063,7 +2073,7 @@ function formServico(s) {
     const rolo = S.config.rolos.find(r => r.id === $('fRolo').value);
     const reg = { id: s.id || uid(), criado: s.criado || Date.now(), data: $('fData').value || (estadoAtual === 'orcamento' ? '' : hoje()), evento: $('fEvento').value.trim(),
       recebido: num($('fRec').value), fotos: Math.round(num($('fFotos').value)), roloId: $('fRolo').value,
-      roloNome: rolo?.nome || '', custoFotoGuardado: custoFoto(rolo), abater: num($('fAbater').value), obs: $('fObs').value.trim() };
+      roloNome: rolo?.nome || '', custoFotoGuardado: custoFoto(rolo), abater: $('fAbater').value.trim() === '' ? '' : num($('fAbater').value), abaterManual: $('fAbater').value.trim() !== '', obs: $('fObs').value.trim() };
     if (s.grupoId) reg.grupoId = s.grupoId;
     const km = kmValidos(), dsl = custoDeslocacao(km, $('fCarro').value, $('fDesl').value);
     Object.assign(reg, { localidade: $('fLocal').value.trim(), km, kmMin: km ? kmEst.min : null, kmAprox: km ? kmEst.aprox : false, kmNome: km ? kmEst.nome : '',
