@@ -41,7 +41,7 @@ Para partilhar os dados:
 Emails autorizados (em `index.html` → `EMAILS` e em `firestore.rules`):
 `joana1589@gmail.com` (Joana), `elianasantosphotography@gmail.com` (Eliana).
 
-Na primeira vez que alguém entrar, a app cria os rolos, o investimento e o serviço da folha (Junta Casal Comba).
+Os dados reais (serviços, compras, preços) ficam só na Firebase, protegidos pelas regras — não estão no código.
 
 ## Atualizações
 Sempre que alterares a app, muda `const VERSAO = 'memorybox-v1';` no `sw.js` (v2, v3…)

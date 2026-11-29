@@ -427,28 +427,21 @@ const EMAILS = {
 };
 const pessoaDoEmail = e => { const i = EMAILS[(e || '').toLowerCase()]; return i == null ? -1 : i; };
 
-// ── Dados iniciais (copiados da folha MemoryBox_FINAL_CORRIGIDO_LOGICA) ──
+// ── Configuração de arranque (os dados reais ficam só na Firebase) ──
 const DADOS_INICIAIS = {
   config: {
-    pessoas: ['Joana', 'Eliana'],
-    base: 'Casal Comba, Mealhada',
+    pessoas: ['Sócia 1', 'Sócia 2'],
+    base: '',
     precoComb: 0,
     carros: [],
     investimentoPor: 0,
     rolos: [
-      { id: 'r1', nome: 'Rolo 10x15', preco: 128, fotos: 1400, iniciais: 1 },
-      { id: 'r2', nome: 'Rolo 15x20', preco: 184.22, fotos: 1400, iniciais: 1 }
+      { id: 'r1', nome: 'Rolo 10x15', preco: 0, fotos: 1400, iniciais: 1 },
+      { id: 'r2', nome: 'Rolo 15x20', preco: 0, fotos: 1400, iniciais: 1 }
     ],
-    investimento: [
-      { id: 'i1', nome: 'Impressora', valor: 699 },
-      { id: 'i2', nome: 'Rolo 10x15', valor: 128 },
-      { id: 'i3', nome: 'Rolo 15x20', valor: 184.22 },
-      { id: 'i4', nome: 'Outros', valor: 0 }
-    ]
+    investimento: []
   },
-  servicos: [
-    { id: 's1', data: '2026-09-04', evento: 'Junta Casal Comba', recebido: 460, fotos: 750, roloId: 'r1', roloNome: 'Rolo 10x15', abater: 260, obs: '', criado: 1 }
-  ],
+  servicos: [],
   compras: []
 };
 
