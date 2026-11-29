@@ -218,9 +218,9 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
   <p>Controlo simples — saber se dá lucro</p>
   <button class="btn pri" id="btnLogin" style="min-width:240px">Entrar com Google</button>
   <div class="login-sep">ou com email e palavra-passe</div>
-  <form id="formEmail" class="login-form" autocomplete="on">
-    <input id="lgEmail" type="email" inputmode="email" autocomplete="username" placeholder="Email" required>
-    <input id="lgPass" type="password" autocomplete="current-password" placeholder="Palavra-passe (mín. 6)" minlength="6" required>
+  <form id="formEmail" class="login-form" autocomplete="on" method="post" action="#">
+    <input id="lgEmail" name="email" type="email" inputmode="email" autocomplete="username email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Email" required>
+    <input id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Palavra-passe (mín. 6)" minlength="6" required>
     <button class="btn pri" type="submit">Entrar</button>
     <div class="login-links"><a href="#" id="lgCriar">Primeira vez? Criar palavra-passe</a><a href="#" id="lgEsqueci">Esqueci-me da palavra-passe</a></div>
   </form>
