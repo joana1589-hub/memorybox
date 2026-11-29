@@ -55,3 +55,4 @@ para os telemóveis apanharem a versão nova.
 - **Mais → Relatório**: faturado, lucro, eventos, média, descontos e taxa de aceitação por ano.
 - **Resumo → Precisa de atenção**: eventos de hoje/amanhã, dinheiro por receber, eventos sem sinal, orçamentos sem resposta e pedidos por enviar.
 - **Várias opções**: no Detalhe do preço escolhe "Várias opções" para dar ao cliente opções com tempos e preços diferentes (podem vir dos pacotes) e uma oferta especial. Quando o cliente escolher, marca a opção — passa a ser o valor do serviço. O PDF e a mensagem "Enviar opções de orçamento" mostram tudo.
+- **Vários eventos no mesmo orçamento**: com "Várias opções", carrega em "+ Outro evento (outra data)". Em "Escolha do cliente" marca, para cada evento, a opção aceite, a oferta ou "Não quis". Ao aceitar, cada evento passa a ser um serviço na Agenda na sua data (a oferta é dividida pelos eventos).
