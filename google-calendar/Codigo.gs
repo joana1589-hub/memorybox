@@ -190,7 +190,7 @@ function valorObj_(f) { const o = {}; Object.keys(f).forEach(k => o[k] = valor_(
 // ═════════════════════════ GOOGLE SHEETS (cópia automática) ═════════════════════════
 // Copia tudo para uma folha de cálculo (só leitura: mudar a folha não muda a app).
 // Primeira vez: escolher "instalarSheets" e Executar. Depois atualiza-se sozinha a cada hora.
-const EMAIL_PARTILHA = '';   // email com quem partilhar a folha (só na cópia instalada no Apps Script, não no GitHub)
+const EMAIL_PARTILHA = '';   // emails (separados por vírgulas) com quem partilhar a folha (só na cópia instalada no Apps Script, não no GitHub)
 
 function instalarSheets() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'exportarSheets').forEach(t => ScriptApp.deleteTrigger(t));
@@ -206,8 +206,10 @@ function folha_() {
   if (!ss) {
     ss = SpreadsheetApp.create('MemoryBox — dados (atualiza sozinha)');
     props.setProperty('SHEET_ID', ss.getId());
-    if (EMAIL_PARTILHA) try { ss.addEditor(EMAIL_PARTILHA); } catch (e) { Logger.log('Não consegui partilhar: ' + e); }
   }
+  // partilha com quem estiver na lista (só acrescenta quem ainda não tem acesso)
+  const ja = ss.getEditors().map(u => u.getEmail().toLowerCase());
+  EMAIL_PARTILHA.split(',').map(e => e.trim()).filter(e => e && !ja.includes(e.toLowerCase())).forEach(e => { try { ss.addEditor(e); } catch (err) { Logger.log('Não consegui partilhar com ' + e + ': ' + err); } });
   return ss;
 }
 
