@@ -449,9 +449,11 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
     <h2>Orçamentos em PDF</h2>
     <div class="card">
       <label style="margin-top:0">Nome no orçamento</label><input id="cfgEmpNome" placeholder="MemoryBox">
-      <div class="two"><div><label>Telefone</label><input id="cfgEmpTel" type="tel" inputmode="tel" placeholder="912 345 678"></div>
-      <div><label>Email</label><input id="cfgEmpEmail" type="email" inputmode="email" autocapitalize="none" placeholder="geral@…"></div></div>
-      <label>Instagram / site</label><input id="cfgEmpInsta" placeholder="@memorybox">
+      <label>Contacto 1</label><input id="cfgEmpTel" placeholder="Joana Cruz – 964 816 569">
+      <label>Contacto 2</label><input id="cfgEmpTel2" placeholder="Eliana Santos – 915 759 960">
+      <div class="two"><div><label>Email</label><input id="cfgEmpEmail" type="email" inputmode="email" autocapitalize="none" placeholder="geral@…"></div>
+      <div><label>Instagram / site</label><input id="cfgEmpInsta" placeholder="@memorybox"></div></div>
+      <label>Frase</label><input id="cfgEmpFrase" placeholder="Capta. Imprime. Guarda.">
       <div class="two"><div><label>Sinal para reservar (%)</label><input id="cfgSinal" inputmode="numeric" placeholder="0 = não mostrar"></div>
       <div><label>Validade (dias)</label><input id="cfgValidade" inputmode="numeric" placeholder="0 = não mostrar"></div></div>
       <label>Condições (aparecem no fim do PDF)</label><textarea id="cfgCondicoes" rows="4" placeholder="Ex.: Deslocação incluída até 30 km. O restante é pago no dia do evento."></textarea>
@@ -459,7 +461,7 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
 
     <h2>Mensagens prontas (WhatsApp)</h2>
     <div class="card">
-      <div class="hint" style="margin:0 0 10px">As palavras entre chavetas são trocadas pelos dados do evento: {nome} {evento} {data} {hora} {local} {valor} {sinal} {falta} {desconto} {empresa} {opcoes}</div>
+      <div class="hint" style="margin:0 0 10px">As palavras entre chavetas são trocadas pelos dados do evento: {nome} {evento} {data} {hora} {local} {valor} {sinal} {falta} {desconto} {empresa} {opcoes} {contactos}</div>
       <div id="cfgMsgs"></div>
     </div>
 
@@ -573,7 +575,8 @@ function toast(msg, tipo) { const t = $('toast'); t.textContent = msg; t.classNa
 // e OSRM para os km de carro. O Google Maps abre-se para ver o caminho.
 const BASE_DEFAULT = 'Casal Comba, Mealhada';
 function normCfg(c) { c.pacotes = c.pacotes || []; c.horaExtra = num(c.horaExtra); c.base = c.base || BASE_DEFAULT; c.carros = (c.carros || []).map(v => ({ comb: 'gasoleo', ...v })); c.precoComb = num(c.precoComb); c.precoAuto = c.precoAuto !== false; c.avisoFotos = c.avisoFotos == null ? 200 : num(c.avisoFotos); c.rolos.forEach(r => { if (r.iniciais == null) r.iniciais = 1; });
-  c.empresa = { nome: 'MemoryBox', telefone: '', email: '', insta: '', ...(c.empresa || {}) }; c.sinalPct = c.sinalPct == null ? 30 : num(c.sinalPct); c.validade = c.validade == null ? 15 : num(c.validade);
+  const EMP0 = { nome: 'MemoryBox', telefone: 'Joana Cruz – 964 816 569', telefone2: 'Eliana Santos – 915 759 960', email: 'memoryboxevents2026@gmail.com', insta: '', frase: 'Capta. Imprime. Guarda.' };
+  c.empresa = { ...EMP0, ...Object.fromEntries(Object.entries(c.empresa || {}).filter(([k, v]) => String(v ?? '').trim() || !(k in EMP0) || c.empresa._limpo?.includes(k))) }; c.sinalPct = c.sinalPct == null ? 30 : num(c.sinalPct); c.validade = c.validade == null ? 15 : num(c.validade);
   c.condicoes = c.condicoes ?? ''; c.mensagens = c.mensagens || {}; return c; }
 const comPais = t => /portugal/i.test(t) ? t : t + ', Portugal';
 const urlRota = dest => `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${encodeURIComponent(comPais(S.config.base))}&destination=${encodeURIComponent(comPais(dest))}`;
@@ -1075,9 +1078,9 @@ function criarPdf(s) {
   doc.setFillColor(...ROXO); doc.rect(0, 0, W, 40, 'F');
   if (logoPdf) try { doc.addImage(logoPdf, 'PNG', M, 9, 22, 22); } catch {}
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(21); txt(E.nome || 'MemoryBox', M + 28, 20);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(240, 200, 212); txt('ORÇAMENTO', M + 28, 27);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(240, 200, 212); txt(E.frase || 'ORÇAMENTO', M + 28, 27);
   doc.setTextColor(255, 255, 255); doc.setFontSize(9.5);
-  [E.telefone, E.email, E.insta].filter(Boolean).forEach((t, i) => txt(t, D, 15 + i * 5.5, { align: 'right' }));
+  const cts = [E.telefone, E.telefone2, E.email, E.insta].filter(Boolean); cts.forEach((t, i) => txt(t, D, (cts.length > 3 ? 12 : 15) + i * 5.2, { align: 'right' }));
   // número e datas
   let y = 52; const emit = hoje();
   doc.setTextColor(...ROXO); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); txt('Orçamento n.º ' + numOrc(s), M, y);
@@ -1167,7 +1170,7 @@ function criarPdf(s) {
   // rodapé
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(...LINHA); doc.line(M, 284, D, 284); doc.setFontSize(8.5); doc.setTextColor(...CINZA);
-    txt(`Obrigada pela preferência! · ${[E.nome || 'MemoryBox', E.telefone, E.email].filter(Boolean).join(' · ')}`, W / 2, 289, { align: 'center' }); }
+    txt(`Obrigada pela preferência! · ${[E.nome || 'MemoryBox', E.email, E.frase].filter(Boolean).join(' · ')}`, W / 2, 289, { align: 'center' }); }
   const nome = `Orcamento-${nomeFicheiro(s.cliente || s.evento)}${s.data ? '-' + s.data : ''}.pdf`;
   return new File([doc.output('blob')], nome, { type: 'application/pdf' });
 }
@@ -1211,8 +1214,8 @@ function abrirPdf(s0) {
 //  MENSAGENS PRONTAS (WhatsApp)
 // ═══════════════════════════════════════════════════════════════
 const MSG_DEF = [
-  ['opcoes', 'Enviar opções de orçamento', 'Olá {nome}! 😊\n\nConforme combinado, envio as opções de orçamento da {empresa} 📸\n\n{opcoes}\n\nQualquer dúvida, estou por aqui!'],
-  ['orc', 'Enviar orçamento', 'Olá {nome}! 😊 Obrigada pelo contacto. Para {evento} ({data}) o valor fica em {valor}.{desconto} Para reservar a data pedimos um sinal de {sinal}. Qualquer dúvida, diga!'],
+  ['opcoes', 'Enviar opções de orçamento', 'Olá {nome}! 😊\n\nConforme combinado, envio as opções de orçamento da {empresa} 📸\n\n{opcoes}\n\nQualquer dúvida, estou por aqui!\n\n{contactos}'],
+  ['orc', 'Enviar orçamento', 'Olá {nome}! 😊 Obrigada pelo contacto. Para {evento} ({data}) o valor fica em {valor}.{desconto} Para reservar a data pedimos um sinal de {sinal}. Qualquer dúvida, diga!\n\n{contactos}'],
   ['seg', 'Seguimento do orçamento', 'Olá {nome}! Conseguiu ver o orçamento da {empresa} para {data}? Ainda temos a data livre, mas não a conseguimos guardar por muito tempo 😊'],
   ['conf', 'Confirmação da reserva', 'Olá {nome}! Está confirmado: a {empresa} vai estar em {evento}, {data}{hora}{local}. Muito obrigada pela confiança! 📸'],
   ['sinal', 'Pedir o sinal', 'Olá {nome}! Para garantir a data ({data}) falta só o sinal de {sinal}. Obrigada! 😊'],
@@ -1238,6 +1241,7 @@ function textoMsg(tpl, s) {
   const v = { nome, evento: s.evento || 'o evento', data: dts.length > 1 ? dts.slice(0, -1).join(', ') + ' e ' + dts[dts.length - 1] : s.data ? dataLonga(s.data) : 'a data combinada', hora: s.hora ? ' às ' + s.hora : '', local: s.localidade ? ' em ' + s.localidade : '',
     valor: vo && !total ? (vo.min === vo.max ? eur(vo.min) : 'de ' + eur(vo.min) + ' a ' + eur(vo.max)) : eur(total),
     sinal: vo && !total ? (pct ? fmtIn(pct) + '% do valor escolhido' : 'o sinal') : eur(pct ? r2(total * pct / 100) : pagoDe(s) || 0), opcoes: vo ? blocoOpcoes(s) : '', falta: eur(Math.max(0, r2(num(s.recebido) - pagoDe(s)))),
+    contactos: (E => [`${E.nome || 'MemoryBox'}${E.frase ? ' — ' + E.frase : ''}`, E.telefone && '📞 ' + E.telefone, E.telefone2 && '📞 ' + E.telefone2, E.email && '✉️ ' + E.email, E.insta && '📷 ' + E.insta].filter(Boolean).join('\n'))(S.config.empresa || {}),
     desconto: o.desconto ? ` (já com ${eur(o.desconto)} de desconto${o.motivo ? ' — ' + o.motivo : ''} 🎁)` : '', empresa: S.config.empresa?.nome || 'MemoryBox' };
   return tpl.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m).replace(/ +([!?.,])/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -2093,7 +2097,7 @@ function desenharCfg() {
     <select data-c="${i}" data-f="comb">${Object.entries(COMB).map(([k, [n]]) => `<option value="${k}" ${(v.comb || 'gasoleo') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <button class="x" data-cdel="${i}">×</button></div>`).join('') : '<div class="hint" style="margin-bottom:10px">Ainda não há carros.</div>';
   $('cfgInvPor').innerHTML = c.pessoas.map((p, i) => `<option value="${i}" ${i === c.investimentoPor ? 'selected' : ''}>${esc(p)}</option>`).join('');
-  $('cfgEmpNome').value = c.empresa.nome || ''; $('cfgEmpTel').value = c.empresa.telefone || ''; $('cfgEmpEmail').value = c.empresa.email || ''; $('cfgEmpInsta').value = c.empresa.insta || '';
+  $('cfgEmpNome').value = c.empresa.nome || ''; $('cfgEmpTel').value = c.empresa.telefone || ''; $('cfgEmpTel2').value = c.empresa.telefone2 || ''; $('cfgEmpEmail').value = c.empresa.email || ''; $('cfgEmpInsta').value = c.empresa.insta || ''; $('cfgEmpFrase').value = c.empresa.frase || '';
   $('cfgSinal').value = c.sinalPct ? fmtIn(c.sinalPct) : ''; $('cfgValidade').value = c.validade || ''; $('cfgCondicoes').value = c.condicoes || '';
   $('cfgMsgs').innerHTML = MSG_DEF.map(([id, nome, def]) => `<div class="msg-cfg"><div class="hd"><b>${esc(nome)}</b>${(c.mensagens[id] ?? def) !== def ? `<button type="button" data-mrepor="${id}">Repor original</button>` : ''}</div>
     <textarea rows="3" data-mtpl="${id}">${esc(c.mensagens[id] ?? def)}</textarea></div>`).join('');
@@ -2122,7 +2126,8 @@ $('addCarro').onclick = () => { cfgRascunho.carros.push({ id: uid(), nome: `Carr
 $('cfgP1').oninput = e => { cfgRascunho.pessoas[0] = e.target.value; cfgSujo = true; };
 $('cfgP2').oninput = e => { cfgRascunho.pessoas[1] = e.target.value; cfgSujo = true; };
 $('cfgInvPor').onchange = e => { cfgRascunho.investimentoPor = +e.target.value; cfgSujo = true; };
-[['cfgEmpNome', 'nome'], ['cfgEmpTel', 'telefone'], ['cfgEmpEmail', 'email'], ['cfgEmpInsta', 'insta']].forEach(([id, k]) => $(id).oninput = e => { cfgRascunho.empresa[k] = e.target.value; cfgSujo = true; });
+[['cfgEmpNome', 'nome'], ['cfgEmpTel', 'telefone'], ['cfgEmpTel2', 'telefone2'], ['cfgEmpEmail', 'email'], ['cfgEmpInsta', 'insta'], ['cfgEmpFrase', 'frase']].forEach(([id, k]) => $(id).oninput = e => { cfgRascunho.empresa[k] = e.target.value; cfgSujo = true;
+  const l = new Set(cfgRascunho.empresa._limpo || []); e.target.value.trim() ? l.delete(k) : l.add(k); cfgRascunho.empresa._limpo = [...l]; });
 $('cfgSinal').oninput = e => { cfgRascunho.sinalPct = Math.min(100, num(e.target.value)); cfgSujo = true; };
 $('cfgValidade').oninput = e => { cfgRascunho.validade = Math.round(num(e.target.value)); cfgSujo = true; };
 $('cfgCondicoes').oninput = e => { cfgRascunho.condicoes = e.target.value; cfgSujo = true; };
@@ -2134,7 +2139,7 @@ $('guardarCfg').onclick = async () => {
   c.rolos = c.rolos.filter(r => (r.nome || '').trim());
   c.pacotes = c.pacotes.filter(p => (p.nome || '').trim()).map(p => ({ ...p, nome: p.nome.trim(), inclui: (p.inclui || '').trim() }));
   c.carros = c.carros.filter(v => (v.nome || '').trim()); c.base = (c.base || '').trim() || BASE_DEFAULT;
-  c.empresa = Object.fromEntries(Object.entries(c.empresa).map(([k, v]) => [k, String(v || '').trim()])); if (!c.empresa.nome) c.empresa.nome = 'MemoryBox';
+  c.empresa = Object.fromEntries(Object.entries(c.empresa).map(([k, v]) => [k, k === '_limpo' ? v : String(v || '').trim()])); if (!c.empresa.nome) c.empresa.nome = 'MemoryBox';
   c.condicoes = String(c.condicoes || '').trim();
   for (const [id, , def] of MSG_DEF) { const t = String(c.mensagens[id] ?? '').trim(); if (!t || t === def) delete c.mensagens[id]; else c.mensagens[id] = t; }
   if (!c.rolos.length) return toast('Precisas de pelo menos um rolo', 'erro');
