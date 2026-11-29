@@ -832,10 +832,10 @@ function valorOpcoes(s) {
   const ps = lista.map(o => num(o.p)).filter(Boolean);
   const esc = { main: s.opcaoEscolhida || '', ...(s.escolhas || {}) };
   const evs = [{ id: 'main', nome: s.evento || '', data: s.data || '', hora: s.hora || '', local: s.localidade || '' }, ...(s.eventosExtra || [])];
-  const nOf = evs.filter(e => esc[e.id] === 'oferta').length;
-  // preço do que o cliente escolheu para um evento (a oferta divide-se pelos eventos que a escolheram)
+  const nEv = evs.length;
+  // preço do que o cliente escolheu para um evento (a oferta divide-se pelos eventos do orçamento)
   const preco = id => { const e = esc[id];
-    if (e === 'oferta' && of) return { t: of.t || 'Oferta especial', p: r2(of.especial / Math.max(1, nOf)), desc: r2(Math.max(0, of.habitual - of.especial) / Math.max(1, nOf)) };
+    if (e === 'oferta' && of) return { t: of.t || 'Oferta especial', p: r2(of.especial / nEv), desc: r2(Math.max(0, of.habitual - of.especial) / nEv) };
     const o = lista.find(x => x.id === e); return o ? { t: o.t, p: num(o.p), desc: 0 } : null; };
   return { lista, oferta: of, min: ps.length ? Math.min(...ps) : 0, max: ps.length ? Math.max(...ps) : 0, escolhida: preco('main'), evs, esc, preco };
 }
@@ -1510,8 +1510,8 @@ function formServico(s) {
   };
   const desenharEscolhas = () => {
     const v = estadoOps(), ops = v.lista.map((o, i) => `<option value="${esc(o.id)}">${i + 1}. ${esc(o.t || 'Opção ' + (i + 1))} — ${eur(o.p)}</option>`).join('')
-      + (v.oferta ? `<option value="oferta">🎁 ${esc(v.oferta.t || 'Oferta especial')} — ${eur(v.oferta.especial)} no total</option>` : '') + '<option value="nao">✗ Não quis este evento</option>';
-    $('fEscolhas').innerHTML = v.evs.map((e, i) => `<label class="mini" style="margin-top:8px">${i + 1}. ${esc(e.nome || (i ? 'Evento ' + (i + 1) : 'Evento principal'))}${e.data ? ' · ' + dataPT(e.data) : ''}
+      + (v.oferta ? `<option value="oferta">🎁 ${esc(v.oferta.t || 'Oferta especial')} — ${eur(v.oferta.especial)} no total</option>` : '') + '<option value="nao">✗ Não quis este evento</option><option value="depois" disabled>⏳ Decide mais tarde (está em Orçamentos)</option>';
+    $('fEscolhas').innerHTML = (v.evs.length > 1 ? '<div class="hint" style="margin:0">Se o cliente ainda não decidiu um dos eventos, deixa “ainda não escolheu”: ao aceitar, esse evento passa para um orçamento à parte.</div>' : '') + v.evs.map((e, i) => `<label class="mini" style="margin-top:8px">${i + 1}. ${esc(e.nome || (i ? 'Evento ' + (i + 1) : 'Evento principal'))}${e.data ? ' · ' + dataPT(e.data) : ''}
       <select data-escev="${esc(e.id)}" style="margin-top:3px;color:var(--ink)"><option value="">— ainda não escolheu —</option>${ops}</select></label>`).join('');
     $('fEscolhas').querySelectorAll('select').forEach(sel => { sel.value = escolhas[sel.dataset.escev] || ''; if (sel.value !== (escolhas[sel.dataset.escev] || '')) { escolhas[sel.dataset.escev] = ''; sel.value = ''; } });
   };
@@ -1619,6 +1619,7 @@ function formServico(s) {
     const reg = { id: s.id || uid(), criado: s.criado || Date.now(), data: $('fData').value || (estadoAtual === 'orcamento' ? '' : hoje()), evento: $('fEvento').value.trim(),
       recebido: num($('fRec').value), fotos: Math.round(num($('fFotos').value)), roloId: $('fRolo').value,
       roloNome: rolo?.nome || '', custoFotoGuardado: custoFoto(rolo), abater: num($('fAbater').value), obs: $('fObs').value.trim() };
+    if (s.grupoId) reg.grupoId = s.grupoId;
     const km = kmValidos(), dsl = custoDeslocacao(km, $('fCarro').value, $('fDesl').value);
     Object.assign(reg, { localidade: $('fLocal').value.trim(), km, kmMin: km ? kmEst.min : null, kmAprox: km ? kmEst.aprox : false, kmNome: km ? kmEst.nome : '',
       carroId: $('fCarro').value, carroNome: dsl.carro?.nome || '', deslocacoes: dsl.n, custoDesloc: r2(dsl.custo) });
@@ -1643,20 +1644,35 @@ function formServico(s) {
         escolhas: Object.fromEntries(v.evs.map(e => [e.id, escolhas[e.id] || ''])), opcaoEscolhida: v.escolhida ? mainEsc : '', opcaoNome: v.escolhida ? v.escolhida.t : '',
         recebido: v.escolhida ? v.escolhida.p : 0, descontoValor: v.escolhida ? v.escolhida.desc : 0 });
       if (!v.lista.length && !v.oferta) { toast('Acrescenta pelo menos uma opção', 'erro'); return null; }
-      if (estadoAtual === 'confirmado') {
-        const falta = v.evs.find(e => !escolhas[e.id]);
-        if (falta) { toast(`Marca o que o cliente escolheu para “${falta.nome || 'o evento'}”`, 'erro'); return null; }
-        if (v.evs.every(e => escolhas[e.id] === 'nao')) { toast('O cliente não quis nenhum evento — usa “Recusado”', 'erro'); return null; }
-        const semData = v.evs.slice(1).find(e => escolhas[e.id] !== 'nao' && !e.data);
-        if (semData) { toast(`Falta a data de “${semData.nome || 'outro evento'}”`, 'erro'); return null; }
-        // cada evento extra aceite passa a ser um serviço próprio na Agenda
+      const aceiteExtra = e => !['', 'nao', 'depois'].includes(escolhas[e.id] || '');
+      let principalPendente = false;
+      if (estadoAtual === 'confirmado' && !escolhas.main) {
+        if (!v.evs.slice(1).some(aceiteExtra)) { toast(`Marca o que o cliente escolheu para “${v.evs[0].nome || 'o evento principal'}” (ou “Não quis”)`, 'erro'); return null; }
+        // só aceitou outro(s) evento(s): este continua como orçamento à espera de resposta
+        principalPendente = true; Object.assign(reg, { estado: 'orcamento', orcFase: s.orcFase === 'pedido' ? 'pedido' : 'enviado' }); delete reg.respostaEm;
+      }
+      if (estadoAtual === 'confirmado' && escolhas.main === 'nao' && !v.evs.slice(1).some(aceiteExtra)) { toast('O cliente ainda não aceitou nenhum evento — usa “Recusado” ou deixa como orçamento', 'erro'); return null; }
+      const semData = v.evs.slice(1).find(e => aceiteExtra(e) && !e.data);
+      if (semData) { toast(`Falta a data de “${semData.nome || 'outro evento'}”`, 'erro'); return null; }
+      {
+        const N = v.evs.length, ofParte = v.oferta ? { ...v.oferta, habitual: r2(v.oferta.habitual / N), especial: r2(v.oferta.especial / N) } : null;
+        const base = { cliente: reg.cliente, telefone: reg.telefone, email: reg.email, pago: 0, fotos: 0, roloId: reg.roloId, roloNome: reg.roloNome, custoFotoGuardado: reg.custoFotoGuardado, abater: 0,
+          km: 0, carroId: reg.carroId, carroNome: reg.carroNome, deslocacoes: 1, custoDesloc: 0, itens: [], desc: null, pacoteId: '', pacoteNome: '', duracao: '' };
         for (const e of v.evs.slice(1)) { const pr = v.preco(e.id), id = reg.id + '-' + e.id;
-          if (!pr || S.servicos.some(x => x.id === id)) continue;
-          ligados.push({ id, criado: Date.now(), grupoId: reg.id, data: e.data, hora: e.hora || '', duracao: '', evento: e.nome || reg.evento, cliente: reg.cliente, telefone: reg.telefone, email: reg.email,
+          if (S.servicos.some(x => x.id === id)) continue;
+          // ainda por decidir quando o resto é aceite: passa a ser um orçamento à parte, com as mesmas opções
+          if (!escolhas[e.id] && estadoAtual === 'confirmado' && !principalPendente) {
+            ligados.push({ ...base, id, criado: Date.now(), grupoId: reg.id, data: e.data || '', hora: e.hora || '', evento: e.nome || reg.evento, recebido: 0, estado: 'orcamento', orcFase: 'enviado',
+              enviadoEm: s.enviadoEm || hoje(), pedidoEm: s.pedidoEm || hoje(), localidade: e.local || '', modoOrc: 'opcoes', opcoes: reg.opcoes, oferta: ofParte, eventosExtra: [], escolhas: { main: '' },
+              opcaoEscolhida: '', opcaoNome: '', obs: `Do orçamento “${reg.evento || 'conjunto'}” — o cliente decide mais tarde` });
+            reg.escolhas[e.id] = 'depois'; continue; }
+          if (!pr) continue;
+          // aceite: passa a ser um serviço na Agenda, na sua data
+          ligados.push({ ...base, id, criado: Date.now(), grupoId: reg.id, data: e.data, hora: e.hora || '', duracao: '', evento: e.nome || reg.evento, cliente: reg.cliente, telefone: reg.telefone, email: reg.email,
             recebido: pr.p, pago: 0, fotos: 0, roloId: reg.roloId, roloNome: reg.roloNome, custoFotoGuardado: reg.custoFotoGuardado, abater: 0, obs: `Do orçamento “${reg.evento || 'conjunto'}”`,
             estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), localidade: e.local || '', km: 0, carroId: reg.carroId, carroNome: reg.carroNome, deslocacoes: 1, custoDesloc: 0,
-            modoOrc: 'unico', opcaoNome: pr.t, descontoValor: pr.desc, itens: [], desc: null, pacoteId: '', pacoteNome: '' }); }
-        if (mainEsc === 'nao') { reg.estado = 'cancelado'; reg.orcFase = 'recusado'; }
+            modoOrc: 'unico', opcaoNome: pr.t, descontoValor: pr.desc }); }
+        if (estadoAtual === 'confirmado' && mainEsc === 'nao') { reg.estado = 'cancelado'; reg.orcFase = 'recusado'; }
       }
     } else Object.assign(reg, { opcoes: [], oferta: null, opcaoEscolhida: '', opcaoNome: '', eventosExtra: [], escolhas: null });
     if (reg.pago > reg.recebido && reg.recebido && !confirm('O valor já recebido é maior do que o valor do serviço. Guardar assim?')) return null;
@@ -1665,7 +1681,8 @@ function formServico(s) {
     return reg;
   };
   const guardarTudo = async reg => { await guardar('servicos', reg); for (const l of ligados) await guardar('servicos', l);
-    if (ligados.length) toast(`Guardado · ${ligados.length + (reg.estado === 'confirmado' ? 1 : 0)} eventos na Agenda ✓`); else toast('Serviço guardado'); };
+    const conf = ligados.filter(l => l.estado === 'confirmado').length + (reg.estado === 'confirmado' ? 1 : 0), pend = ligados.filter(l => l.estado === 'orcamento').length;
+    toast(ligados.length ? `Guardado${conf ? ` · ${conf} evento${conf > 1 ? 's' : ''} na Agenda` : ''}${pend ? ` · ${pend} por decidir em Orçamentos` : ''} ✓` : 'Serviço guardado'); };
   $('fOk').onclick = async () => { const reg = recolher(); if (!reg) return; await guardarTudo(reg); fecharFolha(); };
   $('fPdf').onclick = async () => { const reg = recolher(); if (!reg) return; await guardarTudo(reg); abrirPdf(S.servicos.find(x => x.id === reg.id) || reg); };
   if (!novo) $('fDel').onclick = async () => { if (confirm('Apagar este serviço?')) { await apagar('servicos', s.id); fecharFolha(); toast('Serviço apagado'); } };
