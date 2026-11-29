@@ -54,3 +54,4 @@ para os telemóveis apanharem a versão nova.
 - **Mais → Clientes**: lista feita a partir dos serviços (telefone ou nome do cliente).
 - **Mais → Relatório**: faturado, lucro, eventos, média, descontos e taxa de aceitação por ano.
 - **Resumo → Precisa de atenção**: eventos de hoje/amanhã, dinheiro por receber, eventos sem sinal, orçamentos sem resposta e pedidos por enviar.
+- **Várias opções**: no Detalhe do preço escolhe "Várias opções" para dar ao cliente opções com tempos e preços diferentes (podem vir dos pacotes) e uma oferta especial. Quando o cliente escolher, marca a opção — passa a ser o valor do serviço. O PDF e a mensagem "Enviar opções de orçamento" mostram tudo.
