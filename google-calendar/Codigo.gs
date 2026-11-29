@@ -2,7 +2,7 @@
  * MemoryBox → Google Calendar
  *
  * Copia os serviços da Agenda da app para um calendário "MemoryBox" na conta Google
- * e mantém-no atualizado (a cada 15 minutos). Só de leitura: o que se mudar no
+ * e mantém-no atualizado (a cada 5 minutos, e logo que a app guarda um serviço). Só de leitura: o que se mudar no
  * calendário NÃO volta para a app e é substituído na atualização seguinte.
  *
  * Primeira vez: escolhe a função "instalar" e carrega em Executar.
@@ -11,7 +11,7 @@
 const PROJECT_ID = 'memorybox-7c993';
 const API_KEY = 'AIzaSyDKHvW6L-Pp-fUE9c6YwazAe1p_B6WD7gE';   // chave pública da app (a mesma do index.html)
 const NOME_CALENDARIO = 'MemoryBox';
-const MINUTOS = 15;
+const MINUTOS = 5;
 const INCLUIR_ORCAMENTOS = true;   // orçamentos com data aparecem como "❓ Orçamento"
 const DURACAO_PADRAO = 4;          // horas, quando o serviço tem hora mas não tem duração
 
@@ -27,6 +27,15 @@ function instalar() {
 function parar() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'sincronizar').forEach(t => ScriptApp.deleteTrigger(t));
   Logger.log('Atualização automática parada.');
+}
+
+// Chamado pela app ("Sincronizar agora" e depois de guardar um serviço).
+// Implementado como Aplicação Web: executa como a dona, acesso "Qualquer pessoa".
+// Só faz a sincronização — não recebe nem devolve dados.
+function doGet() {
+  let total = 0;
+  try { total = sincronizar().total; } catch (e) { return ContentService.createTextOutput('erro'); }
+  return ContentService.createTextOutput('ok ' + total);
 }
 
 // ═════════════════════════ SINCRONIZAR ═════════════════════════
