@@ -224,6 +224,10 @@ textarea{resize:vertical;line-height:1.4}
 .msg .acoes a,.msg .acoes button{flex:1;text-align:center;text-decoration:none;font-weight:700;font-size:14px;padding:10px;border-radius:12px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
 .msg .acoes a.wa{background:#dcf5e5;color:#1a7f45}
 .msg.sug{outline:2px solid var(--accent)}
+.recebi{display:block;width:100%;margin-top:10px;border:0;border-radius:12px;padding:11px;font-weight:800;font-size:14.5px;background:#fdf0d5;color:#8a5a00;cursor:pointer}
+.pg-lin{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;margin-top:8px}.pg-lin span{font-weight:700;font-size:14.5px}.pg-lin small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.pg-pre{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.pg-pre button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;color:var(--ink)}
+.pg-hist{font-size:13px;border-top:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;gap:8px}.pg-hist small{color:var(--muted)}
 .acoes button.msgb{flex:1;border:0;font-weight:700;font-size:14px;padding:10px;border-radius:12px;background:#dcf5e5;color:#1a7f45;cursor:pointer}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .kpis .stat small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
@@ -379,7 +383,7 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
     <div class="card how">
       <b>Como funciona:</b> Cada serviço tem um estado: <b>Orçamento</b> (ainda não conta), <b>Confirmado</b> (conta nos totais e no stock) ou <b>Cancelado</b>.
       Só conta como recebido o dinheiro que já entrou (sinal e pagamentos) — um serviço aceite mas por pagar fica em “Por receber”.
-      Enquanto falta recuperar o investimento, o que entra divide-se em 3: uma parte para cada sócia e uma para abater ao investimento. Depois de recuperado, divide-se 50% / 50%.
+      Quando entra dinheiro, carrega em “💶 Recebi” no serviço: a app pergunta quanto entrou e como dividir (cada uma, investimento e fundo de maneio).
       O custo das fotos e da deslocação servem para calcular o lucro do serviço.
     </div>
   </section>
@@ -746,23 +750,24 @@ function calcular() {
     const lucro = recebido - custo - desl;
     const margem = recebido ? lucro / recebido : 0;
     const conta = ativo(s);   // orçamentos e cancelados não contam nos totais nem abatem
-    // só conta o dinheiro que já entrou: o que está aceite mas por pagar não se divide nem abate
-    const pago = conta ? Math.max(0, Math.min(pagoDe(s), recebido || pagoDe(s))) : 0;
-    // abate: enquanto falta recuperar o investimento, 1/3 do que entrou (as outras 2 partes, uma para cada);
-    // se no serviço foi escrito um valor à mão, usa esse
-    const manual = s.abaterManual === true || (s.abaterManual == null && num(s.abater) > 0);
-    const querAbater = manual ? num(s.abater) : pago / 3;
-    const abateReal = conta ? r2(Math.max(0, Math.min(querAbater, r2(falta), pago))) : 0;
+    // só conta o dinheiro que já entrou; cada pagamento registado leva a divisão que foi escolhida
+    const pags = s.pagamentos || [], comPag = pags.length > 0;
+    const pago = conta ? (comPag ? r2(pags.reduce((a, x) => a + num(x.valor), 0)) : Math.max(0, Math.min(pagoDe(s), recebido || pagoDe(s)))) : 0;
+    let abateReal, p1, p2, fundo = 0;
+    if (comPag) { abateReal = conta ? r2(Math.min(pags.reduce((a, x) => a + num(x.inv), 0), Math.max(0, r2(falta)))) : 0;
+      p1 = conta ? r2(pags.reduce((a, x) => a + num(x.p1), 0)) : 0; p2 = conta ? r2(pags.reduce((a, x) => a + num(x.p2), 0)) : 0; fundo = conta ? r2(pags.reduce((a, x) => a + num(x.fundo), 0)) : 0; }
+    else { // serviços antigos (sem pagamentos registados): o abate escrito no serviço e o resto a meias
+      abateReal = conta ? r2(Math.max(0, Math.min(num(s.abater), r2(falta), pago))) : 0; p1 = p2 = r2((pago - abateReal) / 2); }
     falta = r2(falta - abateReal);
-    const dividir = r2(pago - abateReal);
-    const receber = conta ? Math.max(0, r2(recebido - pagoDe(s))) : 0;
-    const L = { rolo, cf, custo, desl, lucro, margem, pago, abateReal, abateManual: manual, dividir, p1: dividir / 2, p2: dividir / 2, faltaDepois: falta, conta, receber };
+    const dividir = r2(p1 + p2);
+    const receber = conta ? Math.max(0, r2(recebido - pago)) : 0;
+    const L = { rolo, cf, custo, desl, lucro, margem, pago, abateReal, dividir, p1, p2, fundo, faltaDepois: falta, conta, receber, comPag };
     linhas[s.id] = L;
     if (estadoDe(s) === 'orcamento') T.orc++;
     if (!conta) continue;
     T.receber += receber;
     T.recebido += pago; T.valor += recebido; T.fotos += fotos; T.custo += custo; T.desl += desl; T.km += num(s.km) * 2 * (num(s.deslocacoes) || 1) * (s.km ? 1 : 0); T.lucro += lucro;
-    T.abate += abateReal; T.dividir += dividir; T.p1 += L.p1; T.p2 += L.p2;
+    T.abate += abateReal; T.dividir += dividir; T.p1 += L.p1; T.p2 += L.p2; T.fundo = (T.fundo || 0) + fundo;
   }
   T.margem = T.valor ? T.lucro / T.valor : 0;
   const compras = S.compras.reduce((a, c) => ({ total: a.total + num(c.total), p1: a.p1 + num(c.p1), p2: a.p2 + num(c.p2) }), { total: 0, p1: 0, p2: 0 });
@@ -851,8 +856,8 @@ function render() {
   $('r-falta').textContent = C.falta > 0 ? `Falta recuperar ${eur(C.falta)}` : 'Investimento todo recuperado 🎉';
   $('r-pessoas').innerHTML = `
     <div class="row"><span class="k">Já recebido</span><span class="v">${eur(C.T.recebido)}</span></div>
-    <div class="row"><span class="k">Para o investimento ${C.falta > 0 ? '(⅓ enquanto falta)' : ''}</span><span class="v">${eur(C.recuperado)}</span></div>
-    <div class="row"><span class="k">Fica para dividir</span><span class="v">${eur(C.T.dividir)}</span></div>
+    <div class="row"><span class="k">Para o investimento da ${esc(invPor)}</span><span class="v">${eur(C.recuperado)}</span></div>
+    ${C.T.fundo ? `<div class="row"><span class="k">Fundo de maneio</span><span class="v">${eur(C.T.fundo)}</span></div>` : ''}
     <div class="row"><span class="k">${esc(P[0])}</span><span class="v">${eur(C.T.p1)}</span></div>
     <div class="row"><span class="k">${esc(P[1])}</span><span class="v">${eur(C.T.p2)}</span></div>
     ${C.T.receber ? `<div class="row"><span class="k">Ainda por receber (não conta)</span><span class="v" style="color:var(--warn)">${eur(C.T.receber)}</span></div>` : ''}`;
@@ -879,8 +884,8 @@ function render() {
         ${s.pacoteNome ? `<span class="chip">📦 ${esc(s.pacoteNome)}</span>` : ''}
         ${L.desl ? `<span class="chip">⛽ ${eur(L.desl)}</span>` : ''}
         ${L.abateReal ? `<span class="chip warn">Abate ${eur(L.abateReal)}</span>` : ''}
-        ${L.conta ? `<span class="chip acc">${esc(P[0])} ${eur(L.p1)} · ${esc(P[1])} ${eur(L.p2)}</span>` : ''}
-      </div>${htmlContacto(s.telefone, s.id)}</div>`;
+        ${L.conta && L.pago ? `<span class="chip acc">${esc(P[0])} ${eur(L.p1)} · ${esc(P[1])} ${eur(L.p2)}</span>` : ''}
+      </div>${L.receber ? `<button type="button" class="recebi" data-receber="${esc(s.id)}">💶 Recebi um pagamento</button>` : ''}${htmlContacto(s.telefone, s.id)}</div>`;
   };
   $('listaServicos').innerHTML = !naLista.length ? '<div class="empty">Ainda não há serviços.<br>Carrega no + para adicionar.</div>'
     : (proximos.length ? `<div class="secao">Próximos (${proximos.length})</div>` + proximos.map(itemServ).join('') : '')
@@ -1053,7 +1058,7 @@ function cartaoEvento(s, comBotoesOrc) {
     <div class="m">${comBotoesOrc ? `${s.data ? '📅 ' + dataLonga(s.data) : 'Sem data'}${s.hora ? ' · ' + s.hora : ''} · ` : (s.hora ? '🕒 ' + s.hora + (num(s.duracao) ? ` (${fmtIn(num(s.duracao))} h)` : '') + ' · ' : '')}${eur(s.recebido)}${num(s.fotos) ? ' · ' + fotosN(num(s.fotos)) + ' fotos' : ''}${s.localidade ? ' · 📍 ' + esc(s.localidade) : ''}${L.receber ? ' · falta receber ' + eur(L.receber) : ''}</div>
     <div class="btns">${faseDe(s) === 'enviado' ? `<button class="sim" data-aceitar="${esc(s.id)}">✓ Aceitou?</button><button class="nao" data-recusar="${esc(s.id)}">✗ Recusado</button>` : faseDe(s) === 'pedido' ? `<button class="sim" data-enviar="${esc(s.id)}">📤 Enviado</button>` : ''}
       <button data-abrir="${esc(s.id)}">Abrir</button>${s.data ? `<a href="${esc(linkCalendario(s))}" ${eIOS ? `download="memorybox-${esc(s.data)}.ics"` : 'target="_blank" rel="noopener"'} data-link>📅 No calendário</a>` : ''}</div>
-    ${htmlContacto(s.telefone, s.id)}</div>`;
+    ${ativo(s) && num(s.recebido) - pagoReal(s) > 0.009 ? `<button type="button" class="recebi" data-receber="${esc(s.id)}">💶 Recebi um pagamento</button>` : ''}${htmlContacto(s.telefone, s.id)}</div>`;
 }
 function renderAgenda() {
   if (!$('cal')) return;
@@ -1430,7 +1435,7 @@ function renderAtencao(C) {
     linha('📸', `<b>${s.data === h ? 'Hoje' : 'Amanhã'}:</b> ${esc(s.evento || 'evento')}`, [s.hora && 'às ' + s.hora, s.localidade && '📍 ' + esc(s.localidade)].filter(Boolean).join(' · '), s.id, s.id + ':lembrete', 'Lembrete');
   // eventos passados com dinheiro por receber
   for (const s of C.ordem.filter(s => ativo(s) && s.data && s.data < h && C.linhas[s.id].receber > 0))
-    linha('💶', `Falta receber <b>${eur(C.linhas[s.id].receber)}</b> — ${nome(s)}`, `Evento de ${dataPT(s.data)}`, s.id, s.id + ':falta', 'Cobrar');
+    out.push(`<div class="att"><span class="ic">💶</span><div class="tx" data-serv="${esc(s.id)}">Falta receber <b>${eur(C.linhas[s.id].receber)}</b> — ${nome(s)}<small>Evento de ${dataPT(s.data)}</small></div><button type="button" data-receber="${esc(s.id)}" style="background:#fdf0d5;color:#8a5a00">Recebi</button><button type="button" data-msg="${esc(s.id)}:falta">💬</button></div>`);
   // próximos 7 dias sem sinal
   for (const s of C.ordem.filter(s => ativo(s) && s.data > amanha && s.data <= em7 && num(s.recebido) && pagoDe(s) <= 0))
     linha('⏳', `Sem sinal: ${nome(s)}`, `Evento ${dataLonga(s.data)}`, s.id, s.id + ':sinal', 'Pedir');
@@ -1741,7 +1746,7 @@ function abrirAceitar(s) {
       : `<div class="preview"><div class="row"><span class="k">${esc(s.evento || 'Evento')}</span><span class="v">${eur(s.recebido)}</span></div></div>
          ${!s.data ? `<label>Data do evento</label><input type="date" data-acdata="main" value="${esc(datas.main || '')}">` : ''}`}
       ${tot ? `<div class="preview"><div class="row"><span class="k"><b>Total aceite</b></span><span class="v" style="font-size:18px;color:var(--accent)">${eur(tot)}</span></div></div>
-        <label>Já pagou o sinal? (€)</label><div class="kmline"><input id="acSinal" inputmode="decimal" placeholder="0">${pct ? `<button class="btn sm" type="button" id="acSinalPct">${fmtIn(pct)}% = ${eur(r2(tot * pct / 100))}</button>` : ''}</div>` : ''}
+        <label>Já pagou o sinal? (€) <small style="font-weight:400">— a seguir pergunto como dividir</small></label><div class="kmline"><input id="acSinal" inputmode="decimal" placeholder="0">${pct ? `<button class="btn sm" type="button" id="acSinalPct">${fmtIn(pct)}% = ${eur(r2(tot * pct / 100))}</button>` : ''}</div>` : ''}
       <div class="actions"><button class="btn" type="button" id="acCancelar">Cancelar</button><button class="btn pri" type="button" id="acOk">Confirmar</button></div>`);
     $('sheetBody').onclick = e => { const b = e.target.closest('[data-ac]'); if (!b) return; const sv = $('acSinal')?.value || '', val = b.dataset.val;
       // o preço especial só vale para todas as datas: escolher num dia marca os outros; trocar num dia desmarca os outros
@@ -1755,8 +1760,9 @@ function abrirAceitar(s) {
       const sinal = num($('acSinal')?.value);
       if (!opc) {
         if (!datas.main) return toast('Falta a data do evento', 'erro');
-        await guardar('servicos', { ...s, data: datas.main, estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), pago: sinal });
-        fecharFolha(); orcFiltro = 'aceite'; renderOrcamentos(); return toast('Aceite! Já está na Agenda ✓');
+        await guardar('servicos', { ...s, data: datas.main, estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), pago: 0 });
+        orcFiltro = 'aceite'; renderOrcamentos(); toast('Aceite! Já está na Agenda ✓');
+        if (sinal) return registarPagamento(S.servicos.find(x => x.id === s.id), sinal); return fecharFolha();
       }
       const evs = v.evs.map(e => ({ ...e, data: datas[e.id] || '' })), extras = evs.slice(1).map(({ id, nome, data, hora, local }) => ({ id, nome, data, hora, local }));
       const aceite = id => !['', 'nao', 'depois'].includes(esc0[id] || '');
@@ -1767,21 +1773,89 @@ function abrirAceitar(s) {
       const vr = valorOpcoes({ ...reg, opcaoEscolhida: esc0.main }), pr = vr.preco('main');
       Object.assign(reg, { opcaoEscolhida: pr ? esc0.main : '', opcaoNome: pr ? pr.t : '', recebido: pr ? pr.p : 0, descontoValor: pr ? pr.desc : 0 });
       const principalPendente = !esc0.main;
-      if (pr) Object.assign(reg, { estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), pago: sinal });
+      if (pr) Object.assign(reg, { estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), pago: 0 });
       else if (esc0.main === 'nao') Object.assign(reg, { estado: 'cancelado', orcFase: 'recusado', respostaEm: hoje() });
       const ligados = criarLigados(reg, vr, esc0, !principalPendente, s);
       // sinal pago e principal sem aceitar: o sinal fica no primeiro evento aceite
-      if (!pr && sinal) { const l = ligados.find(x => x.estado === 'confirmado'); if (l) l.pago = sinal; }
       await guardar('servicos', reg); for (const l of ligados) await guardar('servicos', l);
       const nConf = ligados.filter(l => l.estado === 'confirmado').length + (pr ? 1 : 0), nPend = ligados.filter(l => l.estado === 'orcamento').length + (principalPendente ? 1 : 0);
-      fecharFolha(); orcFiltro = nPend ? 'enviado' : 'aceite'; renderOrcamentos();
+      orcFiltro = nPend ? 'enviado' : 'aceite'; renderOrcamentos();
       toast(`${nConf} evento${nConf > 1 ? 's' : ''} na Agenda ✓${nPend ? ` · ${nPend} ainda por decidir` : ''}`);
+      // sinal: regista-se no primeiro evento aceite, perguntando como dividir
+      const alvo = pr ? reg : ligados.find(x => x.estado === 'confirmado');
+      if (sinal && alvo) return registarPagamento(S.servicos.find(x => x.id === alvo.id) || alvo, sinal); fecharFolha();
     };
   };
   render();
 }
 
 atualizarPrecosComb();
+// ═══════════════════════════════════════════════════════════════
+//  PAGAMENTOS: "Recebi" — quanto entrou e como dividir
+// ═══════════════════════════════════════════════════════════════
+const pagoReal = s => (s.pagamentos || []).length ? r2(s.pagamentos.reduce((a, x) => a + num(x.valor), 0)) : pagoDe(s);
+function registarPagamento(s0, valorSug) {
+  const s = S.servicos.find(x => x.id === s0.id) || s0, C = calcular(), P = S.config.pessoas, invPor = P[S.config.investimentoPor] || P[0];
+  const L = C.linhas[s.id], faltaInv = r2((L ? L.faltaDepois + L.abateReal : C.falta));   // o que falta do investimento antes deste serviço
+  const falta = Math.max(0, r2(num(s.recebido) - pagoReal(s)));
+  const st = { valor: fmtIn(valorSug != null ? valorSug : falta), data: hoje(), p1: '', p2: '', inv: '', fundo: '', comFundo: false };
+  const pct = pctSinal(s);
+  // divisões rápidas
+  const dividir = modo => { const v = num(st.valor); let inv = 0, fundo = 0;
+    if (modo === 'tercos' && faltaInv > 0) inv = Math.min(r2(v / 3), faltaInv);
+    if (modo === 'inv') inv = Math.min(v, faltaInv);
+    const resto = r2(v - inv - fundo), a = Math.floor(resto * 50) / 100;
+    Object.assign(st, { inv: inv ? fmtIn(inv) : '', fundo: '', p1: fmtIn(a), p2: fmtIn(r2(resto - a)) }); };
+  dividir(faltaInv > 0 ? 'tercos' : 'metades');
+  const render = () => {
+    const soma = r2(num(st.p1) + num(st.p2) + num(st.inv) + num(st.fundo)), dif = r2(num(st.valor) - soma);
+    abrirFolha(`<h3>💶 Pagamento recebido</h3>
+      <div class="hint" style="margin:-8px 0 10px">${esc(s.evento || 'Serviço')}${s.data ? ' · ' + dataPT(s.data) : ''} · valor ${eur(s.recebido)} · ${falta ? 'falta receber ' + eur(falta) : 'tudo recebido'}</div>
+      <div class="two"><div><label style="margin-top:0">Quanto entrou (€)</label><input id="pgValor" inputmode="decimal" value="${esc(st.valor)}"></div>
+      <div><label style="margin-top:0">Quando</label><input id="pgData" type="date" value="${esc(st.data)}"></div></div>
+      <div class="pg-pre">${falta ? `<button type="button" data-pgv="${falta}">Tudo o que falta (${eur(falta)})</button>` : ''}${pct && !pagoReal(s) ? `<button type="button" data-pgv="${r2(num(s.recebido) * pct / 100)}">Sinal ${fmtIn(pct)}% (${eur(r2(num(s.recebido) * pct / 100))})</button>` : ''}</div>
+      <label>Como dividir?</label>
+      <div class="pg-pre">${faltaInv > 0 ? '<button type="button" data-pgm="tercos">⅓ cada (com investimento)</button>' : ''}<button type="button" data-pgm="metades">½ cada</button>${faltaInv > 0 ? '<button type="button" data-pgm="inv">Tudo para o investimento</button>' : ''}</div>
+      <div class="pg-lin"><span>${esc(P[0])}</span><input data-pg="p1" inputmode="decimal" value="${esc(st.p1)}" placeholder="0"></div>
+      <div class="pg-lin"><span>${esc(P[1])}</span><input data-pg="p2" inputmode="decimal" value="${esc(st.p2)}" placeholder="0"></div>
+      ${faltaInv > 0 ? `<div class="pg-lin"><span>Investimento da ${esc(invPor)}<small>faltam ${eur(faltaInv)}</small></span><input data-pg="inv" inputmode="decimal" value="${esc(st.inv)}" placeholder="0"></div>` : ''}
+      ${st.comFundo || num(st.fundo) ? `<div class="pg-lin"><span>Fundo de maneio<small>fica de lado para o negócio</small></span><input data-pg="fundo" inputmode="decimal" value="${esc(st.fundo)}" placeholder="0"></div>`
+        : '<button class="linkbtn" type="button" data-pgfundo>+ Fundo de maneio</button>'}
+      <div class="hint" id="pgSoma" style="margin-top:10px">${!dif ? '✔ Está tudo distribuído.' : dif > 0 ? `<span style="color:var(--warn)">Falta distribuir ${eur(dif)}.</span>` : `<span style="color:var(--bad)">Distribuíste ${eur(-dif)} a mais.</span>`}</div>
+      ${(s.pagamentos || []).length ? `<label>Pagamentos anteriores</label>${s.pagamentos.map(x => `<div class="pg-hist"><span>${dataPT(x.data)} · <b>${eur(x.valor)}</b></span><small>${[num(x.p1) && esc(P[0]) + ' ' + eur(x.p1), num(x.p2) && esc(P[1]) + ' ' + eur(x.p2), num(x.inv) && 'invest. ' + eur(x.inv), num(x.fundo) && 'fundo ' + eur(x.fundo)].filter(Boolean).join(' · ')}</small></div>`).join('')}` : ''}
+      <div class="actions"><button class="btn" type="button" id="pgCancelar">Cancelar</button><button class="btn pri" type="button" id="pgOk">Registar</button></div>`);
+    const B = $('sheetBody');
+    const atualizarSoma = () => { const sm = r2(num(st.p1) + num(st.p2) + num(st.inv) + num(st.fundo)), df = r2(num(st.valor) - sm);
+      $('pgSoma').innerHTML = !df ? '✔ Está tudo distribuído.' : df > 0 ? `<span style="color:var(--warn)">Falta distribuir ${eur(df)}.</span>` : `<span style="color:var(--bad)">Distribuíste ${eur(-df)} a mais.</span>`; };
+    B.oninput = e => { const k = e.target.dataset.pg; if (k) { st[k] = e.target.value; atualizarSoma(); } if (e.target.id === 'pgData') st.data = e.target.value;
+      if (e.target.id === 'pgValor') { st.valor = e.target.value; atualizarSoma(); } };
+    $('pgValor').onchange = () => { dividir(num(st.inv) ? (faltaInv > 0 ? 'tercos' : 'metades') : 'metades'); render(); };
+    B.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.pgv) { st.valor = fmtIn(num(b.dataset.pgv)); dividir(faltaInv > 0 ? 'tercos' : 'metades'); return render(); }
+      if (b.dataset.pgm) { dividir(b.dataset.pgm); return render(); }
+      if (b.dataset.pgfundo != null) { st.comFundo = true; return render(); } };
+    $('pgCancelar').onclick = fecharFolha;
+    $('pgOk').onclick = async () => {
+      const v = num(st.valor), sm = r2(num(st.p1) + num(st.p2) + num(st.inv) + num(st.fundo));
+      if (!v) return toast('Escreve quanto entrou', 'erro');
+      if (r2(v - sm)) return toast('A divisão tem de dar o valor que entrou', 'erro');
+      if (num(st.inv) > faltaInv + 0.009) return toast(`Do investimento só faltam ${eur(faltaInv)}`, 'erro');
+      const atual = S.servicos.find(x => x.id === s.id) || s;
+      // serviço antigo já com dinheiro sem registo: fica como primeiro pagamento, com a divisão antiga
+      const anteriores = (atual.pagamentos || []).length ? atual.pagamentos : pagoDe(atual) > 0 && atual.pago != null ? [{ id: uid(), data: atual.data || hoje(), valor: pagoDe(atual), p1: r2((pagoDe(atual) - Math.min(num(atual.abater), pagoDe(atual))) / 2), p2: r2((pagoDe(atual) - Math.min(num(atual.abater), pagoDe(atual))) / 2), inv: Math.min(num(atual.abater), pagoDe(atual)), fundo: 0, antigo: true }] : [];
+      const pagamentos = [...anteriores, { id: uid(), data: st.data || hoje(), valor: v, p1: num(st.p1), p2: num(st.p2), inv: num(st.inv), fundo: num(st.fundo) }];
+      await guardar('servicos', { ...atual, pagamentos, pago: r2(pagamentos.reduce((a, x) => a + num(x.valor), 0)) });
+      fecharFolha(); toast(`Registado: ${eur(v)} ✓`);
+    };
+  };
+  render();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-receber]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const s = S.servicos.find(x => x.id === b.dataset.receber); if (s) registarPagamento(s);
+}, true);
+
 // ── NAVEGAÇÃO ──
 let vista = 'resumo';
 const EM_MAIS = ['compras', 'historico', 'config', 'clientes', 'relatorio'];
@@ -1878,14 +1952,17 @@ function formServico(s) {
     <div><label>Nº de fotos</label><input id="fFotos" inputmode="numeric" value="${esc(s.fotos)}"></div></div>
     <label>Rolo</label><select id="fRolo">${S.config.rolos.map(r => `<option value="${esc(r.id)}" ${r.id === s.roloId ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select>
     <div class="hint" id="fStockHint"></div>
-    <label>Já recebido (€)</label>
-    <div class="kmline"><input id="fPago" inputmode="decimal" value="${esc(fmtIn(pagoIni))}" placeholder="0"><button class="btn sm" type="button" id="fPagoTudo">Tudo</button><button class="btn sm" type="button" id="fPagoNada">Nada</button></div>
+    <label>Já recebido</label>
+    <div class="preview" style="margin-top:4px"><div class="row"><span class="k">${(s.pagamentos || []).length ? s.pagamentos.length + ' pagamento' + (s.pagamentos.length > 1 ? 's' : '') : 'Até agora'}</span><span class="v">${eur(pagoReal(s))}</span></div>
+      ${(s.pagamentos || []).map(x => `<div class="pg-hist"><span>${dataPT(x.data)} · <b>${eur(x.valor)}</b></span><small>${[num(x.p1) && esc(S.config.pessoas[0]) + ' ' + eur(x.p1), num(x.p2) && esc(S.config.pessoas[1]) + ' ' + eur(x.p2), num(x.inv) && 'invest. ' + eur(x.inv), num(x.fundo) && 'fundo ' + eur(x.fundo)].filter(Boolean).join(' · ')}</small></div>`).join('')}</div>
+    <input id="fPago" type="hidden" value="${esc(fmtIn(pagoReal(s)))}">
+    <button class="recebi" type="button" id="fRecebi">💶 Recebi um pagamento</button>
     <div class="hint" id="fPagoHint"></div>
     <label>Localidade do serviço</label>${htmlKm('f', s.localidade)}
     <div class="two"><div><label>Carro</label>${htmlCarros('fCarro', s.carroId)}</div>
     <div><label>Nº de deslocações</label><input id="fDesl" inputmode="numeric" value="${esc(s.deslocacoes || 1)}"></div></div>
     <div class="hint">Cada deslocação conta ida e volta${S.config.carros.length ? '' : ' · <b>Ainda não há carros — adiciona-os em Ajustes</b>'}.</div>
-    <label>Abater ao investimento (€)</label><input id="fAbater" inputmode="decimal" value="${esc(s.abaterManual === true || (s.abaterManual == null && num(s.abater) > 0) ? fmtIn(s.abater) : '')}" placeholder="Automático: ⅓ do que já entrou">
+    <div style="${!(s.pagamentos || []).length && num(s.abater) > 0 ? '' : 'display:none'}"><label>Abater ao investimento (€) — serviço antigo</label><input id="fAbater" inputmode="decimal" value="${esc(num(s.abater) ? fmtIn(s.abater) : '')}" placeholder="0"></div>
     <div class="hint" id="fFaltaHint"></div>
     <label>Observação</label><input id="fObs" value="${esc(s.obs)}">
     <div class="preview" id="fPrev"></div>
@@ -1895,11 +1972,11 @@ function formServico(s) {
       $('fSinalInfo').textContent = pct && v ? `= ${eur(r2(v * pct / 100))}` : pct && $('fModoOps').style.display !== 'none' ? 'do valor escolhido' : ''; }
     // simula o cálculo com os valores do formulário
     const dsl = custoDeslocacao(kmValidos(), $('fCarro').value, $('fDesl').value);
-    const tmp = { ...s, id: s.id || '__novo', criado: s.criado || Date.now(), data: $('fData').value, roloId: $('fRolo').value, recebido: num($('fRec').value), fotos: num($('fFotos').value), abater: num($('fAbater').value), abaterManual: $('fAbater').value.trim() !== '', custoDesloc: dsl.custo, estado: estadoAtual, pago: num($('fPago').value) };
+    const tmp = { ...s, id: s.id || '__novo', criado: s.criado || Date.now(), data: $('fData').value, roloId: $('fRolo').value, recebido: num($('fRec').value), fotos: num($('fFotos').value), abater: num($('fAbater').value), custoDesloc: dsl.custo, estado: estadoAtual };
     const outros = tmp.data ? S.servicos.filter(x => x.id !== s.id && x.data === tmp.data && estadoDe(x) !== 'cancelado') : [];
     $('fChoque').innerHTML = outros.length && estadoAtual !== 'cancelado' ? `<div class="choque">⚠️ Já têm neste dia: ${outros.map(x => `<b>${esc(x.evento || 'evento')}</b>${x.hora ? ' às ' + x.hora : ''} (${etiqueta(x).txt.toLowerCase()})`).join(', ')}.</div>` : '';
     $('fEstadoHint').textContent = estadoAtual === 'orcamento' ? 'Orçamento: fica no separador Orçamentos e não conta nos totais. Quando o cliente aceitar, escolhe Confirmado.' : estadoAtual === 'cancelado' ? 'Cancelado: não conta nos totais.' : '';
-    const falta = r2(tmp.recebido - tmp.pago);
+    const falta = r2(tmp.recebido - pagoReal(s));
     $('fPagoHint').textContent = estadoAtual !== 'confirmado' ? '' : falta > 0 ? `Falta receber ${eur(falta)}.` : tmp.recebido ? 'Tudo recebido ✔' : '';
     const sx = stockRolos().find(x => x.rolo.id === tmp.roloId), jaConta = !novo && ativo(s) && s.roloId === tmp.roloId ? num(s.fotos) : 0;
     const disp = sx ? sx.restam - (sx.reservadas) + jaConta : 0;
@@ -1914,7 +1991,7 @@ function formServico(s) {
       ${kmValidos() ? `<div class="row"><span class="k">Deslocação (${Math.round(dsl.kmTotal)} km${dsl.litros ? ' · ' + dsl.litros.toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' L' : ''})</span><span class="v">${dsl.aviso ? `<span style="color:var(--bad)">${esc(dsl.aviso)}</span>` : eur(dsl.custo)}</span></div>` : ''}
       <div class="row"><span class="k">Lucro do serviço</span><span class="v">${eur(L.lucro)} · ${pct(L.margem)}</span></div>
       ${L.conta ? `<div class="row"><span class="k">Já entrou</span><span class="v">${eur(L.pago)}</span></div>
-      <div class="row"><span class="k">Para o investimento${L.abateManual ? '' : ' (⅓)'}</span><span class="v">${eur(L.abateReal)}</span></div>` : ''}
+      <div class="row"><span class="k">Para o investimento</span><span class="v">${eur(L.abateReal)}</span></div>` : ''}
       <div class="row"><span class="k">Fica para dividir</span><span class="v">${eur(L.dividir)}</span></div>
       <div class="row"><span class="k">${esc(P[0])} / ${esc(P[1])}</span><span class="v">${eur(L.p1)} / ${eur(L.p2)}</span></div>`;
   };
@@ -1928,10 +2005,8 @@ function formServico(s) {
   const telAcoes = () => { $('fTelAcoes').innerHTML = htmlContacto($('fTel').value); };
   $('fTel').oninput = telAcoes; telAcoes();
   // serviço novo já realizado: por defeito considera-se tudo recebido (até mexeres no campo)
-  let pagoTocado = !novo || s.pago != null;
-  $('fPagoTudo').onclick = () => { pagoTocado = true; $('fPago').value = $('fRec').value; prev(); };
-  $('fPagoNada').onclick = () => { pagoTocado = true; $('fPago').value = '0'; prev(); };
-  const espelhar = () => { if (!pagoTocado && estadoAtual === 'confirmado') $('fPago').value = ($('fData').value || hoje()) <= hoje() ? $('fRec').value : ''; };
+  // o dinheiro recebido regista-se no botão "Recebi" (guarda o serviço e pergunta como dividir)
+  const espelhar = () => {};
   // ── detalhe do preço: linhas (pacote, hora extra, outras) e desconto ──
   let itens = (s.itens || []).map(x => ({ ...x })), descModo = s.desc?.modo === '%' ? '%' : '€';
   $('fDescV').value = s.desc?.v ? fmtIn(s.desc.v) : ''; $('fDescMotivo').value = s.desc?.motivo || '';
@@ -2060,7 +2135,6 @@ function formServico(s) {
     if (!$('fTel').value.trim() && c.tel) { $('fTel').value = c.tel; telAcoes(); } if (!$('fEmail').value.trim() && c.email) $('fEmail').value = c.email; };
   const kmValidos = ligarKm('f', kmEst, () => prev());
   ['fData', 'fRolo', 'fRec', 'fFotos', 'fAbater', 'fCarro', 'fDesl'].forEach(i => $(i).oninput = () => { espelhar(); prev(); });
-  $('fPago').oninput = () => { pagoTocado = true; prev(); };
   $('fSinalOn').onchange = () => { $('fSinalBox').style.display = $('fSinalOn').checked ? 'flex' : 'none'; prev(); };
   $('fSinalPct').oninput = prev;
   desenharItens();
@@ -2073,7 +2147,7 @@ function formServico(s) {
     const rolo = S.config.rolos.find(r => r.id === $('fRolo').value);
     const reg = { id: s.id || uid(), criado: s.criado || Date.now(), data: $('fData').value || (estadoAtual === 'orcamento' ? '' : hoje()), evento: $('fEvento').value.trim(),
       recebido: num($('fRec').value), fotos: Math.round(num($('fFotos').value)), roloId: $('fRolo').value,
-      roloNome: rolo?.nome || '', custoFotoGuardado: custoFoto(rolo), abater: $('fAbater').value.trim() === '' ? '' : num($('fAbater').value), abaterManual: $('fAbater').value.trim() !== '', obs: $('fObs').value.trim() };
+      roloNome: rolo?.nome || '', custoFotoGuardado: custoFoto(rolo), abater: num($('fAbater').value), obs: $('fObs').value.trim() };
     if (s.grupoId) reg.grupoId = s.grupoId;
     const km = kmValidos(), dsl = custoDeslocacao(km, $('fCarro').value, $('fDesl').value);
     Object.assign(reg, { localidade: $('fLocal').value.trim(), km, kmMin: km ? kmEst.min : null, kmAprox: km ? kmEst.aprox : false, kmNome: km ? kmEst.nome : '',
@@ -2083,7 +2157,7 @@ function formServico(s) {
       reg.orcFase = estadoAtual === 'confirmado' ? 'aceite' : (veio === 'aceite' ? 'aceite' : 'recusado');
       if (estadoDe(s) === 'orcamento' || s._aceitar) reg.respostaEm = hoje(); }
     if (estadoAtual === 'confirmado' && !$('fData').value && !(modoOrc === 'opcoes' && escolhas.main === 'nao')) return toast('Falta a data do evento', 'erro');
-    Object.assign(reg, { sinalPct: $('fSinalOn').checked ? num($('fSinalPct').value) : 0, estado: estadoAtual, pago: num($('fPago').value), telefone: $('fTel').value.trim(), hora: $('fHora').value || '', duracao: num($('fDur').value) || '', pacoteId: $('fPacote').value, pacoteNome: pacoteDe($('fPacote').value)?.nome || '' });
+    Object.assign(reg, { sinalPct: $('fSinalOn').checked ? num($('fSinalPct').value) : 0, estado: estadoAtual, pago: pagoReal(s) || (s.pago != null ? num(s.pago) : 0), telefone: $('fTel').value.trim(), hora: $('fHora').value || '', duracao: num($('fDur').value) || '', pacoteId: $('fPacote').value, pacoteNome: pacoteDe($('fPacote').value)?.nome || '' });
     const o = orcAtual();
     Object.assign(reg, { cliente: $('fCliente').value.trim(), email: $('fEmail').value.trim(),
       itens: o.itens.map(({ id, tipo, d, q, p }) => ({ id: id || uid(), tipo: tipo || 'livre', d: (d || '').trim(), q: num(q), p: num(p) })),
@@ -2123,6 +2197,7 @@ function formServico(s) {
     const conf = ligados.filter(l => l.estado === 'confirmado').length + (reg.estado === 'confirmado' ? 1 : 0), pend = ligados.filter(l => l.estado === 'orcamento').length;
     toast(ligados.length ? `Guardado${conf ? ` · ${conf} evento${conf > 1 ? 's' : ''} na Agenda` : ''}${pend ? ` · ${pend} por decidir em Orçamentos` : ''} ✓` : 'Serviço guardado'); };
   $('fOk').onclick = async () => { const reg = recolher(); if (!reg) return; await guardarTudo(reg); fecharFolha(); };
+  $('fRecebi').onclick = async () => { if (estadoAtual !== 'confirmado') return toast('Primeiro marca o serviço como Confirmado', 'erro'); const reg = recolher(); if (!reg) return; await guardarTudo(reg); registarPagamento(S.servicos.find(x => x.id === reg.id) || reg); };
   $('fPdf').onclick = async () => { const reg = recolher(); if (!reg) return; await guardarTudo(reg); abrirPdf(S.servicos.find(x => x.id === reg.id) || reg); };
   if (!novo) $('fDel').onclick = async () => { if (confirm('Apagar este serviço?')) { await apagar('servicos', s.id); fecharFolha(); toast('Serviço apagado'); } };
 }
