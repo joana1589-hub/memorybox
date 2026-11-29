@@ -243,6 +243,27 @@ label.esc input{width:18px;height:18px;margin:0;accent-color:var(--ok)}
 label.chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);font-weight:600;margin:14px 0 4px;cursor:pointer}
 label.chk input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
 .oferta-box{background:var(--accent-soft);border-radius:12px;padding:10px;margin-top:6px}
+.wz-steps{display:flex;gap:6px;margin:-6px 0 6px}.wz-steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.wz-steps i.on{background:var(--accent)}
+.wz-tit{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.wz-ev{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:10px}
+.big-opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid transparent;background:var(--card);border-radius:14px;padding:14px;margin-top:8px;cursor:pointer;color:var(--ink)}
+.big-opt .ic{font-size:26px}.big-opt b{display:block;font-size:16.5px}.big-opt small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.big-opt .ok{margin-left:auto;width:26px;height:26px;border-radius:50%;background:var(--line);color:transparent;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.big-opt.on{border-color:var(--accent)}.big-opt.on .ok{background:var(--accent);color:#fff}
+.wz-box{background:var(--card);border-radius:14px;padding:12px;margin-top:10px}
+.pac-pick{display:block;width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:11px 12px;margin-top:8px;cursor:pointer;color:var(--ink)}
+.pac-pick .top{display:flex;justify-content:space-between;gap:8px}.pac-pick .top>span{font-weight:800;white-space:nowrap}
+.pac-pick small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}.pac-pick .cx{color:var(--accent)}
+.pac-pick.on{border-color:var(--accent);background:var(--accent-soft)}
+.linkbtn{display:block;margin:14px auto 4px;border:0;background:none;color:var(--accent);font-weight:600;font-size:14px;cursor:pointer;padding:8px}
+.wz-wa{background:#25d366;color:#fff;padding:15px}
+.ac-ev{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px}
+.ac-tit{font-weight:700;margin-bottom:8px}
+.esc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.esc-chip{border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px;text-align:left;cursor:pointer;color:var(--ink);font-size:13.5px;line-height:1.3}
+.esc-chip b{display:block;font-size:14px}.esc-chip span{display:block;color:var(--accent);font-weight:700;margin-top:3px}
+.esc-chip.on{border-color:var(--ok);background:var(--ok-soft)}.esc-chip.of{background:#fff6f8}.esc-chip.of.on{background:var(--ok-soft)}
+.esc-chip.nao b{color:var(--bad)}.esc-chip.nao.on{border-color:var(--bad);background:#f9dedb}.esc-chip.dep b{color:var(--muted)}.esc-chip.dep.on{border-color:var(--muted);background:var(--bg)}
 .msg-cfg button{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;cursor:pointer;padding:6px}
 details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:10px 0}
 #orcFiltro button{font-size:13.5px;padding:10px 4px;white-space:nowrap}
@@ -839,6 +860,28 @@ function valorOpcoes(s) {
     const o = lista.find(x => x.id === e); return o ? { t: o.t, p: num(o.p), desc: 0 } : null; };
   return { lista, oferta: of, min: ps.length ? Math.min(...ps) : 0, max: ps.length ? Math.max(...ps) : 0, escolhida: preco('main'), evs, esc, preco };
 }
+// eventos extra de um orçamento com várias opções: os aceites passam a serviços na sua data;
+// ao aceitar, os que ainda estão por decidir passam a orçamentos à parte (com as mesmas opções)
+function criarLigados(reg, v, escolhas, aceitando, orig = {}) {
+  const out = [], N = v.evs.length, ofParte = v.oferta ? { ...v.oferta, habitual: r2(v.oferta.habitual / N), especial: r2(v.oferta.especial / N) } : null;
+  const base = { cliente: reg.cliente, telefone: reg.telefone, email: reg.email, pago: 0, fotos: 0, roloId: reg.roloId, roloNome: reg.roloNome, custoFotoGuardado: reg.custoFotoGuardado, abater: 0,
+    km: 0, carroId: reg.carroId || '', carroNome: reg.carroNome || '', deslocacoes: 1, custoDesloc: 0, itens: [], desc: null, pacoteId: '', pacoteNome: '', duracao: '', grupoId: reg.id };
+  for (const e of v.evs.slice(1)) {
+    const pr = v.preco(e.id), id = reg.id + '-' + e.id;
+    if (S.servicos.some(x => x.id === id)) continue;
+    if (!escolhas[e.id] && aceitando) {
+      out.push({ ...base, id, criado: Date.now(), data: e.data || '', hora: e.hora || '', evento: e.nome || reg.evento, recebido: 0, estado: 'orcamento', orcFase: 'enviado',
+        enviadoEm: orig.enviadoEm || reg.enviadoEm || hoje(), pedidoEm: orig.pedidoEm || reg.pedidoEm || hoje(), localidade: e.local || '', modoOrc: 'opcoes', opcoes: reg.opcoes, oferta: ofParte,
+        eventosExtra: [], escolhas: { main: '' }, opcaoEscolhida: '', opcaoNome: '', obs: `Do orçamento “${reg.evento || 'conjunto'}” — o cliente decide mais tarde` });
+      if (reg.escolhas) reg.escolhas[e.id] = 'depois'; continue;
+    }
+    if (!pr) continue;
+    out.push({ ...base, id, criado: Date.now(), data: e.data, hora: e.hora || '', evento: e.nome || reg.evento, recebido: pr.p, obs: `Do orçamento “${reg.evento || 'conjunto'}”`,
+      estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), localidade: e.local || '', modoOrc: 'unico', opcaoNome: pr.t, descontoValor: pr.desc });
+  }
+  return out;
+}
+const opcaoDePacote = p => ({ id: uid(), t: p.nome, d: linhasInclui(p.inclui).join('\n'), p: num(p.preco) });
 const totalAceite = v => r2(v.evs.reduce((a, e) => a + (v.preco(e.id)?.p || 0), 0));
 const datasEventos = s => (s.modoOrc === 'opcoes' ? valorOpcoes(s).evs : [{ data: s.data }]).map(e => e.data).filter(Boolean);
 const fmtH = h => (num(h) || 0).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' h';
@@ -902,14 +945,7 @@ document.addEventListener('click', async e => {
     if (!num(s.recebido) && !(s.modoOrc === 'opcoes' && valorOpcoes(s).lista.length) && confirm('Este orçamento ainda não tem valor. Abrir para preencher?')) return formServico(s);
     await guardar('servicos', { ...s, estado: 'orcamento', orcFase: 'enviado', enviadoEm: hoje() }); orcFiltro = 'enviado'; renderOrcamentos(); return toast('Marcado como enviado 📤');
   }
-  if (el.dataset.aceitar) {
-    if (s.modoOrc === 'opcoes') { toast('Marca o que o cliente escolheu para cada evento e guarda'); return formServico({ ...s, estado: 'confirmado', _aceitar: true }); }
-    if (!s.data) { toast('Falta a data do evento — preenche e escolhe "Confirmado"', 'erro'); return formServico({ ...s }); }
-    await guardar('servicos', { ...s, estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), pago: num(s.pago) });
-    toast('Aceite! Já está na Agenda ✓'); orcFiltro = 'aceite'; renderOrcamentos();
-    if (confirm('O cliente já pagou algum sinal? Carrega OK para registar.')) formServico(S.servicos.find(x => x.id === s.id));
-    return;
-  }
+  if (el.dataset.aceitar) return abrirAceitar(s);
   if (el.dataset.recusar) {
     if (!confirm(`O cliente não aceitou "${s.evento || 'este orçamento'}"? Passa para Recusados.`)) return;
     await guardar('servicos', { ...s, estado: 'cancelado', orcFase: 'recusado', respostaEm: hoje() }); return toast('Passou para Recusados');
@@ -1258,7 +1294,7 @@ function abrirCliente(k) {
     <div class="actions"><button class="btn" id="cliNovoServ">+ Serviço</button><button class="btn pri" id="cliNovoOrc">+ Orçamento</button></div>`);
   $('sheetBody').querySelectorAll('[data-abrircli]').forEach(el => el.onclick = () => formServico(S.servicos.find(s => s.id === el.dataset.abrircli)));
   const base = { cliente: c.nome, telefone: c.tel, email: c.email };
-  $('cliNovoOrc').onclick = () => formServico({ ...base, data: '', estado: 'orcamento', orcFase: 'pedido', pago: 0, pedidoEm: hoje() });
+  $('cliNovoOrc').onclick = () => assistenteOrc(base);
   $('cliNovoServ').onclick = () => formServico({ ...base });
 }
 
@@ -1335,6 +1371,205 @@ $('r-atencao').onclick = e => {
   const b = e.target.closest('[data-serv]'); if (b) formServico(S.servicos.find(s => s.id === b.dataset.serv));
 };
 
+// ═══════════════════════════════════════════════════════════════
+//  NOVO ORÇAMENTO EM 3 PASSOS
+// ═══════════════════════════════════════════════════════════════
+let W = null;
+function assistenteOrc(base = {}) {
+  W = { passo: 1, cliente: base.cliente || '', telefone: base.telefone || '', email: base.email || '', evento: '',
+    eventos: [{ id: 'main', nome: '', data: base.data || '', hora: '', local: '' }], modo: '', preco: '', comDesc: false, precoFinal: '', motivo: '',
+    pacoteId: '', pacs: [], extras: [], oferta: null };
+  wzRender();
+}
+const wzCard = (val, ic, tit, sub, on) => `<button type="button" class="big-opt${on ? ' on' : ''}" data-wmodo="${val}"><span class="ic">${ic}</span><span><b>${tit}</b><small>${sub}</small></span><span class="ok">✓</span></button>`;
+function wzPrecos() {
+  const w = W, p = pacoteDe(w.pacoteId), normal = w.modo === 'pacote' ? num(p?.preco) : num(w.preco);
+  const fin = w.comDesc && num(w.precoFinal) && num(w.precoFinal) < normal ? num(w.precoFinal) : normal;
+  return { p, normal, final: fin, desconto: r2(normal - fin) };
+}
+function wzDescHtml() {
+  const w = W, x = wzPrecos();
+  return `<label class="chk"><input type="checkbox" data-wdesc ${w.comDesc ? 'checked' : ''}> 🏷️ Fazer um desconto</label>
+    ${w.comDesc ? `<div class="two"><label class="mini">Preço final (€)<input data-w="precoFinal" inputmode="decimal" value="${esc(w.precoFinal)}" placeholder="ex.: ${x.normal ? Math.round(x.normal * 0.9) : 300}"></label>
+    <label class="mini">Motivo (opcional)<input data-w="motivo" value="${esc(w.motivo)}" placeholder="ex.: Promoção"></label></div>
+    <div class="hint" id="wDescInfo">${x.desconto > 0 ? `Preço normal ${eur(x.normal)} → desconto de <b>${eur(x.desconto)}</b>` : 'Escreve o preço final (mais baixo do que o normal).'}</div>` : ''}`;
+}
+function wzRender() {
+  const w = W, multi = w.eventos.length > 1, P = S.config.pacotes || [];
+  const titulos = ['', 'Cliente e data', 'Preço', 'Enviar ao cliente'];
+  let h = `<h3>Novo orçamento</h3><div class="wz-steps">${[1, 2, 3].map(n => `<i class="${n <= w.passo ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="wz-tit">Passo ${w.passo} de 3 · ${titulos[w.passo]}</div>`;
+  if (w.passo === 1) {
+    h += `<label>Nome do cliente</label><input data-w="cliente" list="dlCliW" value="${esc(w.cliente)}" placeholder="Ex.: Susana Martins" autocomplete="off">
+      <datalist id="dlCliW">${listaClientes().map(c => `<option value="${esc(c.nome)}">${esc(c.tel || '')}</option>`).join('')}</datalist>
+      <label>Telefone</label><input data-w="telefone" type="tel" inputmode="tel" value="${esc(w.telefone)}" placeholder="Ex.: 912 345 678" autocomplete="off">
+      <label>Que evento é?</label><input data-w="evento" value="${esc(w.evento)}" placeholder="Ex.: Casamento, Festa da Junta…">
+      ${w.eventos.map((e, i) => `<div class="wz-ev">${multi ? `<div class="op-top"><b>📅 ${i + 1}.ª data</b>${i ? `<button class="x" type="button" data-wevdel="${i}" aria-label="Remover data">×</button>` : ''}</div>` : ''}
+        ${i ? `<input data-wev="${i}" data-f="nome" value="${esc(e.nome)}" placeholder="Nome deste dia (opcional)" style="margin-bottom:6px">` : ''}
+        <div class="two"><label class="mini">${multi ? 'Data' : 'Data do evento'}<input type="date" data-wev="${i}" data-f="data" value="${esc(e.data)}"></label>
+        <label class="mini">Hora<input type="time" data-wev="${i}" data-f="hora" value="${esc(e.hora)}"></label></div>
+        <label class="mini" style="margin-top:6px">Local<input data-wev="${i}" data-f="local" value="${esc(e.local)}" placeholder="Ex.: Anadia"></label></div>`).join('')}
+      <button class="btn block" type="button" data-waddev style="margin-top:10px">📅 + Outra data (outro evento)</button>
+      <div class="hint">Ainda não sabes a data? Podes deixar em branco.</div>
+      <button class="linkbtn" type="button" data-wcompleto>Prefiro o formulário completo</button>`;
+  } else if (w.passo === 2) {
+    h += `<div class="hint" style="margin:0 0 8px">Como queres dar o preço${multi ? ` (vale para as ${w.eventos.length} datas)` : ''}?</div>
+      ${wzCard('unico', '💶', 'Um preço', 'Escreves o valor', w.modo === 'unico')}
+      ${P.length ? wzCard('pacote', '📦', 'Um pacote', 'Escolhes um dos vossos pacotes', w.modo === 'pacote') : ''}
+      ${wzCard('opcoes', '🔀', 'Dar opções ao cliente', 'Várias opções para ele escolher', w.modo === 'opcoes')}`;
+    if (w.modo === 'unico') h += `<div class="wz-box"><label style="margin-top:0">Valor (€)</label><input data-w="preco" inputmode="decimal" value="${esc(w.preco)}" placeholder="Ex.: 350">${wzDescHtml()}</div>`;
+    if (w.modo === 'pacote') h += `<div class="wz-box">${P.map(p => `<button type="button" class="pac-pick${w.pacoteId === p.id ? ' on' : ''}" data-wpac="${esc(p.id)}"><span class="top"><b>${esc(p.nome)}</b><span>${eur(p.preco)}</span></span>${p.inclui ? `<small>${esc(linhasInclui(p.inclui).join(' · '))}</small>` : ''}</button>`).join('')}${w.pacoteId ? wzDescHtml() : ''}</div>`;
+    if (w.modo === 'opcoes') h += `<div class="wz-box">${P.length ? '<div class="hint" style="margin:0 0 4px">Toca nos pacotes que queres mostrar:</div>' : ''}
+      ${P.map(p => `<button type="button" class="pac-pick${w.pacs.includes(p.id) ? ' on' : ''}" data-wpacs="${esc(p.id)}"><span class="top"><b><span class="cx">${w.pacs.includes(p.id) ? '☑' : '☐'}</span> ${esc(p.nome)}</b><span>${eur(p.preco)}</span></span>${p.inclui ? `<small>${esc(linhasInclui(p.inclui).join(' · '))}</small>` : ''}</button>`).join('')}
+      ${w.extras.map((o, i) => `<div class="op-card"><div class="op-top"><b>Opção personalizada</b><button class="x" type="button" data-wopdel="${i}" aria-label="Remover">×</button></div>
+        <input data-wop="${i}" data-f="t" value="${esc(o.t)}" placeholder="Título (ex.: 3 horas)"><textarea data-wop="${i}" data-f="d" rows="3" placeholder="O que inclui — uma linha por ponto">${esc(o.d)}</textarea>
+        <label class="mini" style="margin-top:6px">Valor (€)<input data-wop="${i}" data-f="p" inputmode="decimal" value="${esc(o.p)}"></label></div>`).join('')}
+      <button class="btn sm block" type="button" data-waddop style="margin-top:8px">+ Opção personalizada</button>
+      <label class="chk"><input type="checkbox" data-woferta ${w.oferta ? 'checked' : ''}> 🎁 Oferta especial${multi ? ' (ex.: para as duas datas)' : ''}</label>
+      ${w.oferta ? `<div class="oferta-box"><input data-wof="t" value="${esc(w.oferta.t)}" placeholder="Título (ex.: Desconto especial para os dois eventos!)">
+        <div class="two" style="margin-top:6px"><label class="mini">Preço habitual (€)<input data-wof="habitual" inputmode="decimal" value="${esc(w.oferta.habitual)}"></label><label class="mini">Preço especial (€)<input data-wof="especial" inputmode="decimal" value="${esc(w.oferta.especial)}"></label></div>
+        <textarea data-wof="d" rows="3" placeholder="Explicação (opcional)" style="margin-top:6px">${esc(w.oferta.d)}</textarea></div>` : ''}</div>`;
+  } else {
+    const r = wzRegisto(), vo = r.modoOrc === 'opcoes' ? valorOpcoes(r) : null;
+    h += `<div class="preview">
+      <div class="row"><span class="k">Cliente</span><span class="v">${esc(r.cliente || '—')}${r.telefone ? '<br><small style="font-weight:400;color:var(--muted)">' + esc(r.telefone) + '</small>' : ''}</span></div>
+      <div class="row"><span class="k">${w.eventos.length > 1 ? 'Datas' : 'Data'}</span><span class="v">${w.eventos.map(e => e.data ? dataPT(e.data) + (e.hora ? ' ' + e.hora : '') : 'a combinar').join('<br>')}</span></div>
+      ${vo ? vo.lista.map((o, i) => `<div class="row"><span class="k">${i + 1}. ${esc(o.t || 'Opção')}</span><span class="v">${eur(o.p)}</span></div>`).join('') + (vo.oferta ? `<div class="row"><span class="k">🎁 ${esc(vo.oferta.t || 'Oferta especial')}</span><span class="v">${eur(vo.oferta.especial)}</span></div>` : '')
+        : `${r.descontoValor ? `<div class="row"><span class="k">Preço normal</span><span class="v">${eur(r.subtotal)}</span></div><div class="row"><span class="k">Desconto${r.desc?.motivo ? ' · ' + esc(r.desc.motivo) : ''}</span><span class="v" style="color:var(--ok)">− ${eur(r.descontoValor)}</span></div>` : ''}
+           <div class="row"><span class="k"><b>${r.pacoteNome ? '📦 ' + esc(r.pacoteNome) : 'Valor'}</b></span><span class="v" style="font-size:18px;color:var(--accent)">${eur(r.recebido)}</span></div>`}
+    </div>
+    <div class="hint" style="margin:12px 2px 8px">Como queres enviar?</div>
+    <button class="btn block wz-wa" type="button" data-wenviar="wa">💬 Enviar por WhatsApp</button>
+    <button class="btn block" type="button" data-wenviar="pdf" style="margin-top:8px">📄 Enviar em PDF</button>
+    <button class="linkbtn" type="button" data-wenviar="guardar">Só guardar — envio depois</button>`;
+  }
+  h += `<div class="actions">${w.passo > 1 ? '<button class="btn" type="button" data-wvoltar>‹ Voltar</button>' : ''}${w.passo < 3 ? '<button class="btn pri" type="button" data-wseguinte>Seguinte ›</button>' : ''}</div>`;
+  abrirFolha(h);
+  const B = $('sheetBody');
+  B.oninput = e => { const el = e.target, d = el.dataset;
+    if (d.w != null) { w[d.w] = el.value; if (d.w === 'precoFinal' || d.w === 'preco') { const x = wzPrecos(); if ($('wDescInfo')) $('wDescInfo').innerHTML = x.desconto > 0 ? `Preço normal ${eur(x.normal)} → desconto de <b>${eur(x.desconto)}</b>` : 'Escreve o preço final (mais baixo do que o normal).'; } }
+    else if (d.wev != null) w.eventos[d.wev][d.f] = el.value;
+    else if (d.wop != null) w.extras[d.wop][d.f] = el.value;
+    else if (d.wof != null) w.oferta[d.wof] = el.value; };
+  B.onchange = e => { const el = e.target, d = el.dataset;
+    if (d.w === 'cliente') { const c = listaClientes().find(x => x.nome.toLowerCase() === el.value.trim().toLowerCase()); if (c) { if (!w.telefone && c.tel) w.telefone = c.tel; if (!w.email && c.email) w.email = c.email; const t = B.querySelector('[data-w=telefone]'); if (t) t.value = w.telefone; } }
+    if (d.wdesc != null) { w.comDesc = el.checked; wzRender(); }
+    if (d.woferta != null) { w.oferta = el.checked ? { t: w.eventos.length > 1 ? `Desconto especial para os ${w.eventos.length} eventos!` : 'Oferta especial', habitual: '', especial: '', d: '' } : null; wzRender(); } };
+  B.onclick = async e => { const el = e.target.closest('button'); if (!el) return; const d = el.dataset;
+    if (d.wmodo) { w.modo = d.wmodo; return wzRender(); }
+    if (d.wpac) { w.pacoteId = w.pacoteId === d.wpac ? '' : d.wpac; return wzRender(); }
+    if (d.wpacs) { w.pacs = w.pacs.includes(d.wpacs) ? w.pacs.filter(x => x !== d.wpacs) : [...w.pacs, d.wpacs]; return wzRender(); }
+    if (d.waddop != null) { w.extras.push({ t: '', d: '', p: '' }); wzRender(); const ins = B.querySelectorAll('[data-wop][data-f=t]'); return ins[ins.length - 1]?.focus(); }
+    if (d.wopdel != null) { w.extras.splice(+d.wopdel, 1); return wzRender(); }
+    if (d.waddev != null) { w.eventos.push({ id: uid(), nome: '', data: '', hora: w.eventos[0].hora || '', local: w.eventos[0].local || '' }); return wzRender(); }
+    if (d.wevdel != null) { w.eventos.splice(+d.wevdel, 1); return wzRender(); }
+    if (d.wcompleto != null) return formServico({ cliente: w.cliente, telefone: w.telefone, email: w.email, evento: w.evento, data: w.eventos[0].data, hora: w.eventos[0].hora, localidade: w.eventos[0].local, estado: 'orcamento', orcFase: 'pedido', pago: 0, pedidoEm: hoje() });
+    if (d.wvoltar != null) { w.passo--; return wzRender(); }
+    if (d.wseguinte != null) {
+      if (w.passo === 1 && !w.cliente.trim() && !w.evento.trim()) return toast('Escreve o nome do cliente ou o evento', 'erro');
+      if (w.passo === 2) {
+        if (!w.modo) return toast('Escolhe como queres dar o preço', 'erro');
+        if (w.modo === 'unico' && !num(w.preco)) return toast('Escreve o valor', 'erro');
+        if (w.modo === 'pacote' && !w.pacoteId) return toast('Toca num pacote', 'erro');
+        if (w.modo === 'opcoes' && !w.pacs.length && !w.extras.some(o => num(o.p))) return toast('Escolhe pelo menos uma opção', 'erro');
+        if (w.oferta && !num(w.oferta.especial)) return toast('Escreve o preço especial da oferta', 'erro');
+      }
+      w.passo++; return wzRender();
+    }
+    if (d.wenviar) {
+      const reg = wzRegisto();
+      if (d.wenviar !== 'guardar') Object.assign(reg, { orcFase: 'enviado', enviadoEm: hoje() });
+      await guardar('servicos', reg); orcFiltro = reg.orcFase; if (vista === 'orcamentos') renderOrcamentos();
+      const sv = S.servicos.find(x => x.id === reg.id) || reg;
+      if (d.wenviar === 'wa') return abrirMensagens(sv, reg.modoOrc === 'opcoes' ? 'opcoes' : 'orc');
+      if (d.wenviar === 'pdf') return abrirPdf(sv);
+      fecharFolha(); toast('Orçamento guardado em Pedidos');
+    }
+  };
+}
+// passa o que foi escrito no assistente para um registo de serviço (orçamento)
+function wzRegisto() {
+  const w = W, x = wzPrecos(), ev0 = w.eventos[0], multi = w.eventos.length > 1, rolo = S.config.rolos[0];
+  const reg = { id: w.id || (w.id = uid()), criado: w.criado || (w.criado = Date.now()), cliente: w.cliente.trim(), telefone: w.telefone.trim(), email: (w.email || '').trim(),
+    evento: w.evento.trim() || (w.cliente.trim() ? 'Evento de ' + w.cliente.trim().split(/\s+/)[0] : 'Evento'), data: ev0.data || '', hora: ev0.hora || '', localidade: (ev0.local || '').trim(),
+    estado: 'orcamento', orcFase: 'pedido', pedidoEm: hoje(), pago: 0, fotos: 0, roloId: rolo?.id || '', roloNome: rolo?.nome || '', custoFotoGuardado: custoFoto(rolo), abater: 0, obs: '',
+    km: 0, carroId: S.config.carros.length === 1 ? S.config.carros[0].id : '', carroNome: S.config.carros.length === 1 ? S.config.carros[0].nome : '', deslocacoes: 1, custoDesloc: 0, duracao: '',
+    itens: [], desc: null, subtotal: '', descontoValor: 0, opcoes: [], oferta: null, eventosExtra: [], escolhas: null, opcaoEscolhida: '', opcaoNome: '', recebido: 0, modoOrc: 'unico', pacoteId: '', pacoteNome: '' };
+  if (w.modo === 'opcoes' || multi) {
+    const opcoes = w.modo === 'opcoes'
+      ? [...(S.config.pacotes || []).filter(p => w.pacs.includes(p.id)).map(opcaoDePacote), ...w.extras.filter(o => num(o.p) || o.t.trim()).map(o => ({ id: uid(), t: o.t.trim(), d: o.d.trim(), p: num(o.p) }))]
+      : [{ id: 'unica', t: w.modo === 'pacote' ? x.p.nome : (reg.evento || 'Serviço'), d: w.modo === 'pacote' ? linhasInclui(x.p.inclui).join('\n') : '', p: x.final }];
+    const of = w.oferta && num(w.oferta.especial) ? { t: (w.oferta.t || '').trim(), d: (w.oferta.d || '').trim(), habitual: num(w.oferta.habitual), especial: num(w.oferta.especial) } : null;
+    Object.assign(reg, { modoOrc: 'opcoes', opcoes, oferta: of, eventosExtra: w.eventos.slice(1).map(e => ({ id: e.id, nome: (e.nome || '').trim(), data: e.data || '', hora: e.hora || '', local: (e.local || '').trim() })),
+      escolhas: Object.fromEntries(w.eventos.map(e => [e.id, ''])) });
+  } else {
+    const pac = w.modo === 'pacote' ? x.p : null;
+    Object.assign(reg, { itens: [{ id: uid(), tipo: pac ? 'pacote' : 'livre', d: pac ? `Pacote ${pac.nome}${pac.inclui ? ' — ' + linhasInclui(pac.inclui).join(' · ') : ''}` : reg.evento, q: 1, p: x.normal }],
+      desc: x.desconto > 0 ? { modo: '€', v: x.desconto, motivo: (w.motivo || '').trim() } : null, subtotal: x.normal, descontoValor: x.desconto > 0 ? x.desconto : 0, recebido: x.final,
+      pacoteId: pac ? pac.id : '', pacoteNome: pac ? pac.nome : '', duracao: pac ? num(pac.horas) || '' : '' });
+  }
+  return reg;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  "O QUE ACEITOU O CLIENTE?"
+// ═══════════════════════════════════════════════════════════════
+function abrirAceitar(s) {
+  const opc = s.modoOrc === 'opcoes', v = opc ? valorOpcoes(s) : null, pct = num(S.config.sinalPct);
+  const tratado = e => e.id !== 'main' && S.servicos.some(x => x.id === s.id + '-' + e.id);
+  const esc0 = {}; if (opc) v.evs.forEach(e => { const x = v.esc[e.id]; esc0[e.id] = x && x !== 'depois' ? x : ''; });
+  const datas = {}; (opc ? v.evs : [{ id: 'main', data: s.data }]).forEach(e => datas[e.id] = e.data || '');
+  const nome = (s.cliente || '').trim().split(/\s+/)[0] || 'o cliente';
+  const render = () => {
+    const vv = opc ? valorOpcoes({ ...s, escolhas: esc0, opcaoEscolhida: esc0.main }) : null;
+    const tot = opc ? totalAceite(vv) : num(s.recebido);
+    const chip = (eid, val, txt, cls = '') => `<button type="button" class="esc-chip ${cls}${esc0[eid] === val ? ' on' : ''}" data-ac="${esc(eid)}" data-val="${esc(val)}">${txt}</button>`;
+    abrirFolha(`<h3>✓ O que aceitou ${esc(nome)}?</h3>
+      ${opc ? vv.evs.map((e, i) => `<div class="ac-ev"><div class="ac-tit">📅 ${vv.evs.length > 1 ? (i + 1) + '. ' : ''}${esc(e.nome || s.evento || 'Evento')}${e.data ? ' · ' + dataPT(e.data) : ''}</div>
+        ${tratado(e) ? '<div class="hint" style="margin:0">Já está tratado (está na Agenda ou em Orçamentos).</div>' : `<div class="esc-grid">
+          ${vv.lista.map((o, k) => chip(e.id, o.id, `<b>${vv.lista.length > 1 ? (k + 1) + '. ' : ''}${esc(o.t || 'Opção')}</b><span>${eur(o.p)}</span>`)).join('')}
+          ${vv.oferta ? chip(e.id, 'oferta', `<b>🎁 ${esc(vv.oferta.t || 'Oferta especial')}</b><span>${eur(r2(vv.oferta.especial / vv.evs.length))}${vv.evs.length > 1 ? ' por evento' : ''}</span>`, 'of') : ''}
+          ${chip(e.id, 'nao', '<b>✗ Não quis</b>', 'nao')}${vv.evs.length > 1 ? chip(e.id, '', '<b>⏳ Ainda não decidiu</b>', 'dep') : ''}</div>
+          ${esc0[e.id] && esc0[e.id] !== 'nao' && !e.data ? `<label class="mini" style="margin-top:8px">Data deste evento<input type="date" data-acdata="${esc(e.id)}" value="${esc(datas[e.id] || '')}"></label>` : ''}`}</div>`).join('')
+      : `<div class="preview"><div class="row"><span class="k">${esc(s.evento || 'Evento')}</span><span class="v">${eur(s.recebido)}</span></div></div>
+         ${!s.data ? `<label>Data do evento</label><input type="date" data-acdata="main" value="${esc(datas.main || '')}">` : ''}`}
+      ${tot ? `<div class="preview"><div class="row"><span class="k"><b>Total aceite</b></span><span class="v" style="font-size:18px;color:var(--accent)">${eur(tot)}</span></div></div>
+        <label>Já pagou o sinal? (€)</label><div class="kmline"><input id="acSinal" inputmode="decimal" placeholder="0">${pct ? `<button class="btn sm" type="button" id="acSinalPct">${fmtIn(pct)}% = ${eur(r2(tot * pct / 100))}</button>` : ''}</div>` : ''}
+      <div class="actions"><button class="btn" type="button" id="acCancelar">Cancelar</button><button class="btn pri" type="button" id="acOk">Confirmar</button></div>`);
+    $('sheetBody').onclick = e => { const b = e.target.closest('[data-ac]'); if (!b) return; const sv = $('acSinal')?.value || ''; esc0[b.dataset.ac] = b.dataset.val; render(); if ($('acSinal')) $('acSinal').value = sv; };
+    $('sheetBody').oninput = e => { const k = e.target.dataset.acdata; if (k) datas[k] = e.target.value; };
+    if ($('acSinalPct')) $('acSinalPct').onclick = () => { $('acSinal').value = fmtIn(r2(tot * pct / 100)); };
+    $('acCancelar').onclick = fecharFolha;
+    $('acOk').onclick = async () => {
+      const sinal = num($('acSinal')?.value);
+      if (!opc) {
+        if (!datas.main) return toast('Falta a data do evento', 'erro');
+        await guardar('servicos', { ...s, data: datas.main, estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), pago: sinal });
+        fecharFolha(); orcFiltro = 'aceite'; renderOrcamentos(); return toast('Aceite! Já está na Agenda ✓');
+      }
+      const evs = v.evs.map(e => ({ ...e, data: datas[e.id] || '' })), extras = evs.slice(1).map(({ id, nome, data, hora, local }) => ({ id, nome, data, hora, local }));
+      const aceite = id => !['', 'nao', 'depois'].includes(esc0[id] || '');
+      const pend = evs.filter(e => !tratado(e) && !esc0[e.id]);
+      if (!evs.some(e => aceite(e.id) && !tratado(e))) return toast(evs.every(e => esc0[e.id] === 'nao') ? 'Se o cliente não quis nada, usa “✗ Recusado”' : 'Toca no que o cliente escolheu', 'erro');
+      const semData = evs.find(e => aceite(e.id) && !tratado(e) && !e.data); if (semData) return toast(`Falta a data de “${semData.nome || s.evento || 'evento'}”`, 'erro');
+      const reg = { ...s, data: datas.main || s.data || '', eventosExtra: extras, escolhas: { ...esc0 } };
+      const vr = valorOpcoes({ ...reg, opcaoEscolhida: esc0.main }), pr = vr.preco('main');
+      Object.assign(reg, { opcaoEscolhida: pr ? esc0.main : '', opcaoNome: pr ? pr.t : '', recebido: pr ? pr.p : 0, descontoValor: pr ? pr.desc : 0 });
+      const principalPendente = !esc0.main;
+      if (pr) Object.assign(reg, { estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), pago: sinal });
+      else if (esc0.main === 'nao') Object.assign(reg, { estado: 'cancelado', orcFase: 'recusado', respostaEm: hoje() });
+      const ligados = criarLigados(reg, vr, esc0, !principalPendente, s);
+      // sinal pago e principal sem aceitar: o sinal fica no primeiro evento aceite
+      if (!pr && sinal) { const l = ligados.find(x => x.estado === 'confirmado'); if (l) l.pago = sinal; }
+      await guardar('servicos', reg); for (const l of ligados) await guardar('servicos', l);
+      const nConf = ligados.filter(l => l.estado === 'confirmado').length + (pr ? 1 : 0), nPend = ligados.filter(l => l.estado === 'orcamento').length + (principalPendente ? 1 : 0);
+      fecharFolha(); orcFiltro = nPend ? 'enviado' : 'aceite'; renderOrcamentos();
+      toast(`${nConf} evento${nConf > 1 ? 's' : ''} na Agenda ✓${nPend ? ` · ${nPend} ainda por decidir` : ''}`);
+    };
+  };
+  render();
+}
+
 // ── NAVEGAÇÃO ──
 let vista = 'resumo';
 const EM_MAIS = ['compras', 'historico', 'config', 'clientes', 'relatorio'];
@@ -1357,7 +1592,7 @@ function irPara(v) {
 }
 $('fab').onclick = () => vista === 'servicos' ? formServico()
   : vista === 'agenda' ? formServico({ data: agSel >= hoje() ? agSel : hoje(), estado: 'confirmado', pago: 0 })
-  : vista === 'orcamentos' ? formServico({ data: '', estado: 'orcamento', orcFase: 'pedido', pago: 0, pedidoEm: hoje() })
+  : vista === 'orcamentos' ? assistenteOrc()
   : formCompra();
 $('listaServicos').onclick = e => { if (e.target.closest('[data-link]')) return; const b = e.target.closest('[data-serv]'); if (b) formServico(S.servicos.find(s => s.id === b.dataset.serv)); };
 $('r-orc-box').onclick = () => irPara('orcamentos');
@@ -1655,23 +1890,7 @@ function formServico(s) {
       const semData = v.evs.slice(1).find(e => aceiteExtra(e) && !e.data);
       if (semData) { toast(`Falta a data de “${semData.nome || 'outro evento'}”`, 'erro'); return null; }
       {
-        const N = v.evs.length, ofParte = v.oferta ? { ...v.oferta, habitual: r2(v.oferta.habitual / N), especial: r2(v.oferta.especial / N) } : null;
-        const base = { cliente: reg.cliente, telefone: reg.telefone, email: reg.email, pago: 0, fotos: 0, roloId: reg.roloId, roloNome: reg.roloNome, custoFotoGuardado: reg.custoFotoGuardado, abater: 0,
-          km: 0, carroId: reg.carroId, carroNome: reg.carroNome, deslocacoes: 1, custoDesloc: 0, itens: [], desc: null, pacoteId: '', pacoteNome: '', duracao: '' };
-        for (const e of v.evs.slice(1)) { const pr = v.preco(e.id), id = reg.id + '-' + e.id;
-          if (S.servicos.some(x => x.id === id)) continue;
-          // ainda por decidir quando o resto é aceite: passa a ser um orçamento à parte, com as mesmas opções
-          if (!escolhas[e.id] && estadoAtual === 'confirmado' && !principalPendente) {
-            ligados.push({ ...base, id, criado: Date.now(), grupoId: reg.id, data: e.data || '', hora: e.hora || '', evento: e.nome || reg.evento, recebido: 0, estado: 'orcamento', orcFase: 'enviado',
-              enviadoEm: s.enviadoEm || hoje(), pedidoEm: s.pedidoEm || hoje(), localidade: e.local || '', modoOrc: 'opcoes', opcoes: reg.opcoes, oferta: ofParte, eventosExtra: [], escolhas: { main: '' },
-              opcaoEscolhida: '', opcaoNome: '', obs: `Do orçamento “${reg.evento || 'conjunto'}” — o cliente decide mais tarde` });
-            reg.escolhas[e.id] = 'depois'; continue; }
-          if (!pr) continue;
-          // aceite: passa a ser um serviço na Agenda, na sua data
-          ligados.push({ ...base, id, criado: Date.now(), grupoId: reg.id, data: e.data, hora: e.hora || '', duracao: '', evento: e.nome || reg.evento, cliente: reg.cliente, telefone: reg.telefone, email: reg.email,
-            recebido: pr.p, pago: 0, fotos: 0, roloId: reg.roloId, roloNome: reg.roloNome, custoFotoGuardado: reg.custoFotoGuardado, abater: 0, obs: `Do orçamento “${reg.evento || 'conjunto'}”`,
-            estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), localidade: e.local || '', km: 0, carroId: reg.carroId, carroNome: reg.carroNome, deslocacoes: 1, custoDesloc: 0,
-            modoOrc: 'unico', opcaoNome: pr.t, descontoValor: pr.desc }); }
+        ligados.push(...criarLigados(reg, v, escolhas, estadoAtual === 'confirmado' && !principalPendente, s));
         if (estadoAtual === 'confirmado' && mainEsc === 'nao') { reg.estado = 'cancelado'; reg.orcFase = 'recusado'; }
       }
     } else Object.assign(reg, { opcoes: [], oferta: null, opcaoEscolhida: '', opcaoNome: '', eventosExtra: [], escolhas: null });
