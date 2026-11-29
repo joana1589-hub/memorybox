@@ -259,11 +259,27 @@ label.chk input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
 .wz-wa{background:#25d366;color:#fff;padding:15px}
 .ac-ev{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px}
 .ac-tit{font-weight:700;margin-bottom:8px}
-.esc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.esc-grid{display:grid;grid-template-columns:1fr;gap:6px}
+.esc-chip{display:flex!important;justify-content:space-between;align-items:center;gap:8px}.esc-chip b{display:inline!important}.esc-chip span{margin:0!important;white-space:nowrap}
+.esc-chip::before{content:'';width:16px;height:16px;border-radius:50%;border:2px solid var(--line);flex:none}.esc-chip.on::before{border:5px solid var(--ok)}.esc-chip.nao.on::before{border-color:var(--bad)}.esc-chip.dep.on::before{border-color:var(--muted)}
+.esc-chip b{flex:1}
 .esc-chip{border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px;text-align:left;cursor:pointer;color:var(--ink);font-size:13.5px;line-height:1.3}
 .esc-chip b{display:block;font-size:14px}.esc-chip span{display:block;color:var(--accent);font-weight:700;margin-top:3px}
 .esc-chip.on{border-color:var(--ok);background:var(--ok-soft)}.esc-chip.of{background:#fff6f8}.esc-chip.of.on{background:var(--ok-soft)}
 .esc-chip.nao b{color:var(--bad)}.esc-chip.nao.on{border-color:var(--bad);background:#f9dedb}.esc-chip.dep b{color:var(--muted)}.esc-chip.dep.on{border-color:var(--muted);background:var(--bg)}
+.ed-lbl{font-size:13px;font-weight:700;color:var(--muted);margin:16px 2px 6px}
+.ed-data{display:grid;grid-template-columns:1fr 104px 36px;gap:6px;margin-top:6px}.ed-data input{padding:10px}
+.ed-nome{margin-top:4px;padding:9px 10px;font-size:14px}
+.ed-linha{display:grid;grid-template-columns:auto 1fr;gap:8px;margin-top:8px}
+.ed-op{display:grid;grid-template-columns:1fr 84px 36px;gap:6px;margin-top:6px}.ed-op input{padding:11px 10px}.ed-op input[data-f=p]{text-align:right}
+.ed-sug{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.ed-sug button{border:1px dashed var(--accent);background:#fff;color:#a83a55;border-radius:20px;padding:6px 10px;font-size:13px;cursor:pointer}.ed-sug small{color:var(--muted)}
+.ed-inc{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);border-radius:12px;padding:9px 12px;margin-top:10px;font-size:13px;color:var(--muted)}
+.ed-inc>button{border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:4px}.ed-inc label{flex:1}
+.ed-tog{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.ed-tog button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 8px;font-weight:700;font-size:14.5px;cursor:pointer;color:var(--ink)}
+.ed-tog button.on{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.ed-links{display:flex;justify-content:center;gap:4px;flex-wrap:wrap}.ed-links .linkbtn{margin:10px 0 0}
 .msg-cfg button{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;cursor:pointer;padding:6px}
 details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:10px 0}
 #orcFiltro button{font-size:13.5px;padding:10px 4px;white-space:nowrap}
@@ -456,6 +472,7 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
       <label>Frase</label><input id="cfgEmpFrase" placeholder="Capta. Imprime. Guarda.">
       <div class="two"><div><label>Sinal por defeito (%)</label><input id="cfgSinal" inputmode="numeric" placeholder="0 = sem sinal"></div>
       <div><label>Validade (dias)</label><input id="cfgValidade" inputmode="numeric" placeholder="0 = não mostrar"></div></div>
+      <label>Todas as opções incluem (uma linha por ponto)</label><textarea id="cfgIncluiSempre" rows="3" placeholder="Impressões em formato 10 × 15 cm"></textarea>
       <label>Condições (aparecem no fim do PDF)</label><textarea id="cfgCondicoes" rows="4" placeholder="Ex.: Deslocação incluída até 30 km. O restante é pago no dia do evento."></textarea>
     </div>
 
@@ -578,7 +595,8 @@ function normCfg(c) { c.pacotes = c.pacotes || []; c.horaExtra = num(c.horaExtra
   // os contactos reais ficam só na configuração (Firebase), não no código
   const EMP0 = { nome: 'MemoryBox', telefone: '', telefone2: '', email: '', insta: '', frase: '' };
   c.empresa = { ...EMP0, ...Object.fromEntries(Object.entries(c.empresa || {}).filter(([k, v]) => String(v ?? '').trim() || !(k in EMP0) || c.empresa._limpo?.includes(k))) }; c.sinalPct = c.sinalPct == null ? 30 : num(c.sinalPct); c.validade = c.validade == null ? 15 : num(c.validade);
-  c.condicoes = c.condicoes ?? ''; c.mensagens = c.mensagens || {}; return c; }
+  c.condicoes = c.condicoes ?? ''; c.mensagens = c.mensagens || {};
+  c.incluiSempre = c.incluiSempre ?? 'Impressões em formato 10 × 15 cm\nEquipamento e consumíveis incluídos'; return c; }
 const comPais = t => /portugal/i.test(t) ? t : t + ', Portugal';
 const urlRota = dest => `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${encodeURIComponent(comPais(S.config.base))}&destination=${encodeURIComponent(comPais(dest))}`;
 const geoCache = {};
@@ -881,14 +899,14 @@ const linhasInclui = t => String(t || '').split(/\n|·/).map(x => x.trim().repla
 // opções do orçamento: lista válida, mínimo/máximo e a escolhida pelo cliente
 function valorOpcoes(s) {
   const lista = (s.opcoes || []).filter(o => String(o.t || '').trim() || num(o.p) || String(o.d || '').trim());
-  const of = s.oferta && (String(s.oferta.t || '').trim() || num(s.oferta.especial)) ? { t: s.oferta.t || '', d: s.oferta.d || '', habitual: num(s.oferta.habitual), especial: num(s.oferta.especial) } : null;
+  const of = s.oferta && (String(s.oferta.t || '').trim() || num(s.oferta.especial)) ? { t: s.oferta.t || '', d: s.oferta.d || '', habitual: num(s.oferta.habitual), especial: num(s.oferta.especial), opcaoId: s.oferta.opcaoId || '' } : null;
   const ps = lista.map(o => num(o.p)).filter(Boolean);
   const esc = { main: s.opcaoEscolhida || '', ...(s.escolhas || {}) };
   const evs = [{ id: 'main', nome: s.evento || '', data: s.data || '', hora: s.hora || '', local: s.localidade || '' }, ...(s.eventosExtra || [])];
   const nEv = evs.length;
   // preço do que o cliente escolheu para um evento (a oferta divide-se pelos eventos do orçamento)
   const preco = id => { const e = esc[id];
-    if (e === 'oferta' && of) return { t: of.t || 'Oferta especial', p: r2(of.especial / nEv), desc: r2(Math.max(0, of.habitual - of.especial) / nEv) };
+    if (e === 'oferta' && of) return { t: (lista.find(x => x.id === of.opcaoId)?.t ? lista.find(x => x.id === of.opcaoId).t + ' (preço especial)' : of.t || 'Preço especial'), p: r2(of.especial / nEv), desc: r2(Math.max(0, of.habitual - of.especial) / nEv) };
     const o = lista.find(x => x.id === e); return o ? { t: o.t, p: num(o.p), desc: 0 } : null; };
   return { lista, oferta: of, min: ps.length ? Math.min(...ps) : 0, max: ps.length ? Math.max(...ps) : 0, escolhida: preco('main'), evs, esc, preco };
 }
@@ -916,6 +934,16 @@ function criarLigados(reg, v, escolhas, aceitando, orig = {}) {
 const opcaoDePacote = p => ({ id: uid(), t: p.nome, d: linhasInclui(p.inclui).join('\n'), p: num(p.preco) });
 // sinal de cada orçamento: o escolhido no orçamento (0 = sem sinal) ou o dos Ajustes
 const pctSinal = s => s && s.sinalPct != null && s.sinalPct !== '' ? num(s.sinalPct) : num(S.config.sinalPct);
+// pontos de uma opção: os dela ou, se não tiver, os que "inclui sempre" (Ajustes)
+const pontosOpcao = o => linhasInclui(o.d).length ? linhasInclui(o.d) : linhasInclui(S.config.incluiSempre);
+// título e frase da oferta (se não foram escritos à mão, a app escreve a condição)
+function textosOferta(v) {
+  const f = v.oferta; if (!f) return null; const N = v.evs.length, op = v.lista.find(x => x.id === f.opcaoId);
+  const habitual = f.habitual || (op ? r2(num(op.p) * N) : 0);
+  return { titulo: f.t || (N > 1 ? `Preço especial para os ${N} eventos!` : 'Preço especial!'),
+    frase: f.d || (op ? `Se contratarem ${N > 1 ? `os ${N} eventos` : 'o evento'} com a opção “${op.t}”, fazemos um preço especial.` : ''),
+    habitual, especial: f.especial, sufixo: N > 1 ? ` pelos ${N} eventos` : '' };
+}
 const totalAceite = v => r2(v.evs.reduce((a, e) => a + (v.preco(e.id)?.p || 0), 0));
 const datasEventos = s => (s.modoOrc === 'opcoes' ? valorOpcoes(s).evs : [{ data: s.data }]).map(e => e.data).filter(Boolean);
 const fmtH = h => (num(h) || 0).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' h';
@@ -938,8 +966,8 @@ function cartaoOrc(s) {
   const f = faseDe(s), et = etiqueta(s), dEnv = diasDesde(s.enviadoEm);
   const ocupado = s.data && f !== 'aceite' && f !== 'recusado' ? S.servicos.filter(x => x.id !== s.id && x.data === s.data && ativo(x)) : [];
   const btn = (attr, txt, cls = '') => `<button class="${cls}" ${attr}="${esc(s.id)}">${txt}</button>`;
-  const botoes = f === 'pedido' ? btn('data-enviar', '📤 Enviado', 'sim') + btn('data-abrir', 'Editar') + btn('data-pdf', '📄 PDF') + btn('data-recusar', '✗ Recusado', 'nao')
-    : f === 'enviado' ? btn('data-aceitar', '✓ Aceite', 'sim') + btn('data-recusar', '✗ Recusado', 'nao') + btn('data-abrir', 'Editar') + btn('data-pdf', '📄 PDF')
+  const botoes = f === 'pedido' ? btn('data-aceitar', '✓ Aceitou?', 'sim') + btn('data-abrir', '✏️ Editar') + btn('data-enviar', '📤 Enviado') + btn('data-recusar', '✗ Recusado', 'nao')
+    : f === 'enviado' ? btn('data-aceitar', '✓ Aceitou?', 'sim') + btn('data-abrir', '✏️ Editar') + btn('data-pdf', '📄 PDF') + btn('data-recusar', '✗ Recusado', 'nao')
     : f === 'aceite' ? (s.data ? btn('data-veragenda', '📅 Ver na agenda') : '') + btn('data-abrir', 'Abrir')
     : btn('data-reabrir', '↺ Reabrir') + btn('data-abrir', 'Abrir');
   return `<div class="ev">
@@ -972,7 +1000,7 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-enviar],[data-aceitar],[data-recusar],[data-reabrir],[data-abrir],[data-veragenda],[data-pdf]'); if (!el) return;
   const id = el.dataset.enviar || el.dataset.aceitar || el.dataset.recusar || el.dataset.reabrir || el.dataset.abrir || el.dataset.veragenda || el.dataset.pdf;
   const s = S.servicos.find(x => x.id === id); if (!s) return;
-  if (el.dataset.abrir) return formServico(s);
+  if (el.dataset.abrir) return ['pedido', 'enviado'].includes(faseDe(s)) ? editorOrc(s) : formServico(s);
   if (el.dataset.pdf) return abrirPdf(s);
   if (el.dataset.veragenda) { agSel = s.data; agMes = s.data.slice(0, 7); return irPara('agenda'); }
   if (el.dataset.enviar) {
@@ -1014,7 +1042,7 @@ function cartaoEvento(s, comBotoesOrc) {
   return `<div class="ev" data-serv="${esc(s.id)}">
     <div class="top"><span class="t">${esc(s.evento || 'Sem nome')}</span><span class="estado ${et.cls}">${et.txt}</span></div>
     <div class="m">${comBotoesOrc ? `${s.data ? '📅 ' + dataLonga(s.data) : 'Sem data'}${s.hora ? ' · ' + s.hora : ''} · ` : (s.hora ? '🕒 ' + s.hora + (num(s.duracao) ? ` (${fmtIn(num(s.duracao))} h)` : '') + ' · ' : '')}${eur(s.recebido)}${num(s.fotos) ? ' · ' + fotosN(num(s.fotos)) + ' fotos' : ''}${s.localidade ? ' · 📍 ' + esc(s.localidade) : ''}${L.receber ? ' · falta receber ' + eur(L.receber) : ''}</div>
-    <div class="btns">${faseDe(s) === 'enviado' ? `<button class="sim" data-aceitar="${esc(s.id)}">✓ Aceite</button><button class="nao" data-recusar="${esc(s.id)}">✗ Recusado</button>` : faseDe(s) === 'pedido' ? `<button class="sim" data-enviar="${esc(s.id)}">📤 Enviado</button>` : ''}
+    <div class="btns">${faseDe(s) === 'enviado' ? `<button class="sim" data-aceitar="${esc(s.id)}">✓ Aceitou?</button><button class="nao" data-recusar="${esc(s.id)}">✗ Recusado</button>` : faseDe(s) === 'pedido' ? `<button class="sim" data-enviar="${esc(s.id)}">📤 Enviado</button>` : ''}
       <button data-abrir="${esc(s.id)}">Abrir</button>${s.data ? `<a href="${esc(linkCalendario(s))}" ${eIOS ? `download="memorybox-${esc(s.data)}.ics"` : 'target="_blank" rel="noopener"'} data-link>📅 No calendário</a>` : ''}</div>
     ${htmlContacto(s.telefone, s.id)}</div>`;
 }
@@ -1107,7 +1135,7 @@ function criarPdf(s) {
     const pagina = h => { if (y + h > 272) { doc.addPage(); y = 22; } };
     doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...ROSA); txt('OPÇÕES DE SERVIÇO', M, y); y += 7;
     vo.lista.forEach((op, i) => {
-      doc.setFontSize(9.5); const pts = linhasInclui(op.d).flatMap(l => doc.splitTextToSize('•  ' + semEmoji(l), D - M - 52));
+      doc.setFontSize(9.5); const pts = pontosOpcao(op).flatMap(l => doc.splitTextToSize('•  ' + semEmoji(l), D - M - 52));
       doc.setFontSize(12); const tit = doc.splitTextToSize(`${i + 1}.  ${semEmoji(op.t || 'Opção ' + (i + 1))}`, D - M - 52);
       const h = 3.5 + tit.length * 5.5 + pts.length * 4.3 + (pts.length ? 1 : 0), esc0 = Object.values(vo.esc).includes(op.id); pagina(h);
       doc.setDrawColor(...(esc0 ? [47, 143, 107] : LINHA)); doc.setLineWidth(esc0 ? 0.6 : 0.3); doc.roundedRect(M, y - 5, D - M, h, 2.5, 2.5, 'S'); doc.setLineWidth(0.2);
@@ -1117,15 +1145,15 @@ function criarPdf(s) {
       let yy = y + 1.5 + tit.length * 5.5; doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA); pts.forEach(l => { doc.text(l, M + 7, yy); yy += 4.3; });
       y += h + 3;
     });
-    if (vo.oferta) { const f = vo.oferta;
-      doc.setFontSize(10); const dl = f.d ? doc.splitTextToSize(semEmoji(f.d), D - M - 12) : [];
-      doc.setFontSize(12.5); const tl = doc.splitTextToSize(semEmoji(f.t || 'Oferta especial'), D - M - 12);
+    if (vo.oferta) { const f0 = textosOferta(vo), f = { ...vo.oferta, habitual: f0.habitual };
+      doc.setFontSize(10); const dl = f0.frase ? doc.splitTextToSize(semEmoji(f0.frase), D - M - 12) : [];
+      doc.setFontSize(12.5); const tl = doc.splitTextToSize(semEmoji(f0.titulo), D - M - 12);
       const h = 5 + tl.length * 6 + dl.length * 4.6 + 2 + (f.habitual ? 6 : 0) + (f.especial ? 8 : 0) + (f.habitual > f.especial && f.especial ? 5 : 0); pagina(h + 2);
       doc.setFillColor(251, 227, 233); doc.roundedRect(M, y - 5, D - M, h, 2.5, 2.5, 'F');
       let yy = y + 1; doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5); doc.setTextColor(168, 58, 85); tl.forEach(l => { doc.text(l, M + 6, yy); yy += 6; });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...ROXO); dl.forEach(l => { doc.text(l, M + 6, yy); yy += 4.6; }); yy += 2;
       if (f.habitual) { doc.setTextColor(...CINZA); const tx = 'Preço habitual: ' + eur(f.habitual); txt(tx, M + 6, yy); const w = doc.getTextWidth(tx); doc.setDrawColor(...CINZA); doc.line(M + 6 + doc.getTextWidth('Preço habitual: '), yy - 1.3, M + 6 + w, yy - 1.3); yy += 6; }
-      if (f.especial) { doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...ROSA); txt('Preço especial: ' + eur(f.especial), M + 6, yy + 1); yy += 8; }
+      if (f.especial) { doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...ROSA); txt('Preço especial: ' + eur(f.especial) + f0.sufixo, M + 6, yy + 1); yy += 8; }
       if (f.habitual > f.especial && f.especial) { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(47, 143, 107); txt(`Uma poupança de ${eur(f.habitual - f.especial)}!`, M + 6, yy); }
       if (Object.values(vo.esc).includes('oferta')) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(47, 143, 107); txt('ESCOLHIDA', D - 5, y + 1, { align: 'right' }); }
       y += h + 4; }
@@ -1146,6 +1174,9 @@ function criarPdf(s) {
     txt(fmtIn(q) || '1', cQ, y, { align: 'right' }); txt(eur(it.p), cP, y, { align: 'right' }); txt(eur(q * num(it.p)), D - 2, y, { align: 'right' });
     y += partes.length * 5 + 2; doc.setDrawColor(...LINHA); doc.line(M, y - 3, D, y - 3); y += 3;
   }
+  const inc = linhasInclui(S.config.incluiSempre);
+  if (inc.length && !o.temItens || inc.length && o.itens.length === 1) { doc.setFontSize(9.5); doc.setTextColor(...CINZA);
+    doc.splitTextToSize('Inclui: ' + semEmoji(inc.join(' · ')), D - M - 4).forEach(l => { doc.text(l, M + 2, y); y += 4.6; }); y += 3; }
   // totais
   if (y > 240) { doc.addPage(); y = 22; }
   const total = o.temItens ? o.total : num(s.recebido), xl = 120;
@@ -1231,9 +1262,9 @@ const eurC = n => (Number(n) || 0) % 1 ? eur(n) : (Number(n) || 0).toLocaleStrin
 const NUM_EMOJI = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
 function blocoOpcoes(s) {
   const v = valorOpcoes(s); if (!v.lista.length && !v.oferta) return '';
-  let t = v.lista.length ? '📸 OPÇÕES DE SERVIÇO\n\n' + v.lista.map((o, i) => `${NUM_EMOJI[i] || (i + 1) + '.'} ${String(o.t || 'Opção ' + (i + 1)).trim()}\n${linhasInclui(o.d).map(l => '• ' + l).join('\n')}${linhasInclui(o.d).length ? '\n' : ''}\n💰 Valor: ${eurC(o.p)}`).join('\n\n') : '';
-  if (v.oferta) { const f = v.oferta;
-    t += `${t ? '\n\n' : ''}🎁 ${String(f.t || 'Oferta especial').trim().toUpperCase()}${f.d ? '\n\n' + f.d : ''}${f.habitual ? `\n\n❌ Preço habitual: ${eurC(f.habitual)}` : ''}${f.especial ? `\n\n✨ PREÇO ESPECIAL: ${eurC(f.especial)}` : ''}${f.habitual > f.especial && f.especial ? `\n\n🎉 Uma poupança de ${eurC(f.habitual - f.especial)}!` : ''}`; }
+  let t = v.lista.length ? '📸 OPÇÕES DE SERVIÇO\n\n' + v.lista.map((o, i) => `${NUM_EMOJI[i] || (i + 1) + '.'} ${String(o.t || 'Opção ' + (i + 1)).trim()}\n${pontosOpcao(o).map(l => '• ' + l).join('\n')}${pontosOpcao(o).length ? '\n' : ''}\n💰 Valor: ${eurC(o.p)}`).join('\n\n') : '';
+  const f = textosOferta(v);
+  if (f) t += `${t ? '\n\n' : ''}🎁 ${String(f.titulo).trim().toUpperCase()}${f.frase ? '\n\n' + f.frase : ''}${f.habitual ? `\n\n❌ Preço habitual: ${eurC(f.habitual)}` : ''}${f.especial ? `\n\n✨ PREÇO ESPECIAL: ${eurC(f.especial)}${f.sufixo.toUpperCase()}!` : ''}${f.habitual > f.especial && f.especial ? `\n\n🎉 Uma poupança de ${eurC(f.habitual - f.especial)}!` : ''}`;
   return t;
 }
 function textoMsg(tpl, s) {
@@ -1330,7 +1361,7 @@ function abrirCliente(k) {
     <div class="actions"><button class="btn" id="cliNovoServ">+ Serviço</button><button class="btn pri" id="cliNovoOrc">+ Orçamento</button></div>`);
   $('sheetBody').querySelectorAll('[data-abrircli]').forEach(el => el.onclick = () => formServico(S.servicos.find(s => s.id === el.dataset.abrircli)));
   const base = { cliente: c.nome, telefone: c.tel, email: c.email };
-  $('cliNovoOrc').onclick = () => assistenteOrc(base);
+  $('cliNovoOrc').onclick = () => editorOrc(base);
   $('cliNovoServ').onclick = () => formServico({ ...base });
 }
 
@@ -1558,6 +1589,127 @@ function wzRegisto() {
 }
 
 // ═══════════════════════════════════════════════════════════════
+//  ORÇAMENTO NUM SÓ ECRÃ
+// ═══════════════════════════════════════════════════════════════
+let ED = null;
+// opções usadas noutros orçamentos (para acrescentar com um toque)
+function opcoesUsadas() {
+  const vistas = new Map();
+  for (const s of [...S.servicos].sort((a, b) => (b.criado || 0) - (a.criado || 0))) {
+    const l = (s.opcoes || []).length ? s.opcoes : (s.itens || []).length === 1 ? [{ t: s.itens[0].d, p: s.itens[0].p }] : [];
+    for (const o of l) { const t = String(o.t || '').trim(); if (t && num(o.p) && !vistas.has(t.toLowerCase())) vistas.set(t.toLowerCase(), { t, p: num(o.p) }); }
+  }
+  return [...vistas.values()];
+}
+function editorOrc(s0 = {}) {
+  const s = s0.id ? s0 : null, vo = s && s.modoOrc === 'opcoes' ? valorOpcoes(s) : null;
+  let opcoes;
+  if (vo) opcoes = vo.lista.map(o => ({ id: o.id, t: o.t || '', d: o.d || '', p: fmtIn(o.p) }));
+  else if (s && (s.itens || []).length === 1 && !num(s.descontoValor)) opcoes = [{ id: uid(), t: s.itens[0].d || '', d: '', p: fmtIn(num(s.itens[0].p)) }];
+  else if (s && num(s.recebido)) opcoes = [{ id: uid(), t: s.pacoteNome || s.evento || '', d: '', p: fmtIn(num(s.recebido)) }];
+  else opcoes = [{ id: uid(), t: '', d: '', p: '' }];
+  ED = { s, cliente: s0.cliente || '', telefone: s0.telefone || '', email: s0.email || '', evento: s ? s.evento || '' : '', local: s0.localidade || '',
+    datas: [{ id: 'main', nome: '', data: s0.data || '', hora: s0.hora || '' }, ...(s0.eventosExtra || []).map(e => ({ ...e }))],
+    opcoes, oferta: vo && vo.oferta ? { opcaoId: vo.oferta.opcaoId || '', especial: fmtIn(vo.oferta.especial), t: vo.oferta.t || '', d: vo.oferta.d || '' } : null,
+    sinalOn: pctSinal(s0) > 0, sinalPct: fmtIn(pctSinal(s0) || num(S.config.sinalPct) || 30), editInclui: false };
+  edRender();
+}
+function edOferta() {
+  const e = ED, op = e.oferta ? e.opcoes.find(o => o.id === e.oferta.opcaoId) : null, N = e.datas.length;
+  const habitual = op ? r2(num(op.p) * N) : 0, especial = e.oferta ? num(e.oferta.especial) : 0;
+  return { op, N, habitual, especial, info: !e.oferta ? '' : !op ? 'Escolhe a opção.' : !especial ? `Preço habitual ${eur(habitual)} — escreve o preço especial.`
+    : especial >= habitual ? `<span style="color:var(--bad)">O preço especial tem de ser mais baixo do que ${eur(habitual)}.</span>`
+    : `Em vez de ${eur(habitual)} → <b>${eur(especial)}</b>${N > 1 ? ` pelos ${N} eventos` : ''}. Poupam ${eur(habitual - especial)}.` };
+}
+function edRender() {
+  const e = ED, N = e.datas.length, P = e.opcoes;
+  const sug = opcoesUsadas().filter(u => !P.some(o => String(o.t).trim().toLowerCase() === u.t.toLowerCase())).slice(0, 6);
+  const of = edOferta();
+  abrirFolha(`<h3>${e.s ? 'Orçamento' : 'Novo orçamento'}</h3>
+    <div class="two"><input data-e="cliente" list="dlCliE" value="${esc(e.cliente)}" placeholder="Nome do cliente" autocomplete="off">
+    <input data-e="telefone" type="tel" inputmode="tel" value="${esc(e.telefone)}" placeholder="Telefone" autocomplete="off"></div>
+    <datalist id="dlCliE">${listaClientes().map(c => `<option value="${esc(c.nome)}">${esc(c.tel || '')}</option>`).join('')}</datalist>
+    <input data-e="evento" value="${esc(e.evento)}" placeholder="Que evento é? (ex.: Festas da Junta)" style="margin-top:8px">
+    <div class="ed-lbl">📅 ${N > 1 ? 'Datas' : 'Data'}</div>
+    ${e.datas.map((d, i) => `<div class="ed-data"><input type="date" data-ed="${i}" data-f="data" value="${esc(d.data)}"><input type="time" data-ed="${i}" data-f="hora" value="${esc(d.hora)}">${i ? `<button class="x" type="button" data-eddel="${i}" aria-label="Tirar data">×</button>` : '<span></span>'}</div>
+      ${i ? `<input class="ed-nome" data-ed="${i}" data-f="nome" value="${esc(d.nome || '')}" placeholder="Nome deste dia (opcional)">` : ''}`).join('')}
+    <div class="ed-linha"><button class="btn sm" type="button" data-edadd>+ Outra data</button><input data-e="local" value="${esc(e.local)}" placeholder="Local (ex.: Anadia)"></div>
+    <div class="ed-lbl">📸 ${P.length > 1 ? 'Opções para o cliente escolher' : 'Serviço e preço'}</div>
+    ${P.map((o, i) => `<div class="ed-op"><input data-eo="${i}" data-f="t" value="${esc(o.t)}" placeholder="${i ? 'Outra opção' : 'Ex.: 2 horas · até 300 fotos'}"><input data-eo="${i}" data-f="p" inputmode="decimal" value="${esc(o.p)}" placeholder="€">${P.length > 1 ? `<button class="x" type="button" data-eodel="${i}" aria-label="Tirar opção">×</button>` : '<span></span>'}</div>`).join('')}
+    <button class="btn sm" type="button" data-eoadd style="margin-top:6px">+ Opção</button>
+    ${sug.length ? `<div class="ed-sug"><span>Usadas antes:</span>${sug.map(u => `<button type="button" data-eosug="${esc(u.t)}" data-p="${u.p}">+ ${esc(u.t)} <small>${eur(u.p)}</small></button>`).join('')}</div>` : ''}
+    <div class="ed-inc">${e.editInclui ? `<label class="mini" style="margin:0">Todas as opções incluem (uma linha por ponto)<textarea id="edInc" rows="3" style="margin-top:4px;color:var(--ink)">${esc(S.config.incluiSempre || '')}</textarea></label><button class="btn sm" type="button" data-eincok style="margin-top:6px">Guardar</button>`
+      : `<span>Inclui sempre: ${esc(linhasInclui(S.config.incluiSempre).join(' · ') || '—')}</span><button type="button" data-eincedit>✎ mudar</button>`}</div>
+    <div class="ed-tog"><button type="button" class="${e.oferta ? 'on' : ''}" data-etog="oferta">🎁 Preço especial</button><button type="button" class="${e.sinalOn ? 'on' : ''}" data-etog="sinal">💰 Sinal${e.sinalOn ? ' ' + esc(e.sinalPct) + '%' : ''}</button></div>
+    ${e.oferta ? `<div class="oferta-box"><label class="mini" style="margin:0">Só se contratarem${N > 1 ? ` os ${N} eventos` : ''} com a opção:<select data-eof="opcaoId" style="margin-top:4px;color:var(--ink)">${P.map(o => `<option value="${esc(o.id)}" ${o.id === e.oferta.opcaoId ? 'selected' : ''}>${esc(o.t || 'opção sem nome')} — ${eur(num(o.p))}</option>`).join('')}</select></label>
+      <div class="two" style="margin-top:8px"><label class="mini">Preço habitual<input value="${eur(of.habitual)}" readonly style="background:var(--bg)"></label><label class="mini">Preço especial${N > 1 ? ' (total)' : ''}<input data-eof="especial" inputmode="decimal" value="${esc(e.oferta.especial)}" placeholder="ex.: ${of.habitual ? Math.round(of.habitual * 0.9) : 800}"></label></div>
+      <div class="hint" id="edOfInfo">${of.info}</div></div>` : ''}
+    ${e.sinalOn ? `<div class="kmline" style="align-items:center;margin-top:8px"><input data-e="sinalPct" inputmode="decimal" value="${esc(e.sinalPct)}" style="max-width:90px"><b>%</b><span class="hint" style="margin:0">de sinal para reservar a data</span></div>` : ''}
+    <div class="ed-links"><button class="linkbtn" type="button" data-esim>🚗 Distância e custos</button>${e.s ? '<button class="linkbtn" type="button" data-ecompleto>Todos os campos</button>' : ''}</div>
+    <div class="actions"><button class="btn" type="button" data-esend="guardar">Guardar</button><button class="btn" type="button" data-esend="pdf">📄 PDF</button><button class="btn pri" type="button" data-esend="wa">💬 WhatsApp</button></div>`);
+  const B = $('sheetBody');
+  B.oninput = ev => { const el = ev.target, d = el.dataset;
+    if (d.e) e[d.e] = el.value;
+    else if (d.ed != null) e.datas[d.ed][d.f] = el.value;
+    else if (d.eo != null) { e.opcoes[d.eo][d.f] = el.value; }
+    else if (d.eof === 'especial') { e.oferta.especial = el.value; $('edOfInfo').innerHTML = edOferta().info; } };
+  B.onchange = ev => { const el = ev.target, d = el.dataset;
+    if (d.e === 'cliente') { const c = listaClientes().find(x => x.nome.toLowerCase() === el.value.trim().toLowerCase());
+      if (c) { if (!e.telefone && c.tel) { e.telefone = c.tel; B.querySelector('[data-e=telefone]').value = c.tel; } if (!e.email && c.email) e.email = c.email; } }
+    if (d.eof === 'opcaoId') { e.oferta.opcaoId = el.value; edRender(); }
+    if (d.eo != null && d.f === 'p' && e.oferta) edRender();
+    if (d.e === 'sinalPct') { const b = B.querySelector('[data-etog=sinal]'); if (b) b.textContent = '💰 Sinal ' + el.value + '%'; } };
+  B.onclick = async ev => { const el = ev.target.closest('button'); if (!el) return; const d = el.dataset;
+    if (d.edadd != null) { e.datas.push({ id: uid(), nome: '', data: '', hora: e.datas[0].hora || '' }); edRender(); const ds = B.querySelectorAll('[data-f=data]'); return ds[ds.length - 1]?.focus(); }
+    if (d.eddel != null) { e.datas.splice(+d.eddel, 1); return edRender(); }
+    if (d.eoadd != null) { e.opcoes.push({ id: uid(), t: '', d: '', p: '' }); edRender(); const ts = B.querySelectorAll('[data-eo][data-f=t]'); return ts[ts.length - 1]?.focus(); }
+    if (d.eodel != null) { const [x] = e.opcoes.splice(+d.eodel, 1); if (e.oferta && e.oferta.opcaoId === x.id) e.oferta.opcaoId = e.opcoes[e.opcoes.length - 1]?.id || ''; return edRender(); }
+    if (d.eosug != null) { const vazia = e.opcoes.find(o => !String(o.t).trim() && !num(o.p)); const nova = { t: d.eosug, d: '', p: fmtIn(num(d.p)) };
+      if (vazia) Object.assign(vazia, nova); else e.opcoes.push({ id: uid(), ...nova }); return edRender(); }
+    if (d.eincedit != null) { e.editInclui = true; edRender(); return $('edInc')?.focus(); }
+    if (d.eincok != null) { await guardarConfig({ ...S.config, incluiSempre: $('edInc').value.trim() }); e.editInclui = false; toast('Guardado para todos os orçamentos'); return edRender(); }
+    if (d.etog === 'oferta') { e.oferta = e.oferta ? null : { opcaoId: [...e.opcoes].sort((a, b) => num(b.p) - num(a.p))[0]?.id || '', especial: '', t: '', d: '' }; return edRender(); }
+    if (d.etog === 'sinal') { e.sinalOn = !e.sinalOn; return edRender(); }
+    if (d.esim != null) return simulador({ local: e.local || '', doAssistente: true });
+    if (d.ecompleto != null) { const r = edRegisto(); if (r) formServico(r); return; }
+    if (d.esend) {
+      const reg = edRegisto(); if (!reg) return;
+      if (d.esend !== 'guardar' && faseDe(reg) === 'pedido') Object.assign(reg, { orcFase: 'enviado', enviadoEm: hoje() });
+      await guardar('servicos', reg); orcFiltro = faseDe(reg) || 'pedido'; if (vista === 'orcamentos') renderOrcamentos();
+      const sv = S.servicos.find(x => x.id === reg.id) || reg;
+      if (d.esend === 'wa') return abrirMensagens(sv, reg.modoOrc === 'opcoes' ? 'opcoes' : 'orc');
+      if (d.esend === 'pdf') return abrirPdf(sv);
+      fecharFolha(); toast(e.s ? 'Orçamento guardado' : 'Orçamento guardado em Pedidos');
+    }
+  };
+}
+// passa o ecrã para um registo de serviço (orçamento); devolve null se faltar alguma coisa
+function edRegisto() {
+  const e = ED, rolo = S.config.rolos[0], N = e.datas.length;
+  const lista = e.opcoes.filter(o => String(o.t).trim() || num(o.p)).map(o => ({ id: o.id || uid(), t: String(o.t).trim() || 'Serviço', d: (o.d || '').trim(), p: num(o.p) }));
+  if (!lista.length || !lista.some(o => o.p)) { toast('Escreve pelo menos uma opção com preço', 'erro'); return null; }
+  const of = edOferta();
+  if (e.oferta && (!of.op || !of.especial || of.especial >= of.habitual)) { toast('Completa o preço especial (ou desliga-o)', 'erro'); return null; }
+  const cliente = e.cliente.trim();
+  const reg = e.s ? { ...e.s } : { id: uid(), criado: Date.now(), estado: 'orcamento', orcFase: 'pedido', pedidoEm: hoje(), pago: 0, fotos: 0, roloId: rolo?.id || '', roloNome: rolo?.nome || '',
+    custoFotoGuardado: custoFoto(rolo), abater: 0, obs: '', km: 0, carroId: S.config.carros.length === 1 ? S.config.carros[0].id : '', carroNome: S.config.carros.length === 1 ? S.config.carros[0].nome : '',
+    deslocacoes: 1, custoDesloc: 0, duracao: '', pacoteId: '', pacoteNome: '' };
+  Object.assign(reg, { cliente, telefone: e.telefone.trim(), email: (e.email || '').trim(), evento: e.evento.trim() || (cliente ? 'Evento de ' + cliente.split(/\s+/)[0] : 'Evento'),
+    data: e.datas[0].data || '', hora: e.datas[0].hora || '', localidade: e.local.trim(), sinalPct: e.sinalOn ? num(e.sinalPct) : 0 });
+  if (lista.length === 1 && N === 1 && !e.oferta)
+    Object.assign(reg, { modoOrc: 'unico', itens: [{ id: uid(), tipo: 'livre', d: lista[0].t, q: 1, p: lista[0].p }], desc: null, subtotal: lista[0].p, descontoValor: 0, recebido: lista[0].p,
+      opcoes: [], oferta: null, eventosExtra: [], escolhas: null, opcaoEscolhida: '', opcaoNome: '' });
+  else {
+    const extras = e.datas.slice(1).map(d => ({ id: d.id, nome: (d.nome || '').trim(), data: d.data || '', hora: d.hora || '', local: e.local.trim() }));
+    const antes = (e.s && e.s.escolhas) || {};
+    Object.assign(reg, { modoOrc: 'opcoes', itens: [], desc: null, subtotal: '', descontoValor: 0, recebido: 0, opcaoEscolhida: '', opcaoNome: '', opcoes: lista, eventosExtra: extras,
+      oferta: e.oferta ? { t: e.oferta.t || '', d: e.oferta.d || '', habitual: of.habitual, especial: of.especial, opcaoId: e.oferta.opcaoId } : null,
+      escolhas: Object.fromEntries(e.datas.map(d => [d.id, antes[d.id] === 'depois' ? 'depois' : ''])) });
+  }
+  return reg;
+}
+
+// ═══════════════════════════════════════════════════════════════
 //  "O QUE ACEITOU O CLIENTE?"
 // ═══════════════════════════════════════════════════════════════
 function abrirAceitar(s) {
@@ -1570,11 +1722,11 @@ function abrirAceitar(s) {
     const vv = opc ? valorOpcoes({ ...s, escolhas: esc0, opcaoEscolhida: esc0.main }) : null;
     const tot = opc ? totalAceite(vv) : num(s.recebido);
     const chip = (eid, val, txt, cls = '') => `<button type="button" class="esc-chip ${cls}${esc0[eid] === val ? ' on' : ''}" data-ac="${esc(eid)}" data-val="${esc(val)}">${txt}</button>`;
-    abrirFolha(`<h3>✓ O que aceitou ${esc(nome)}?</h3>
+    abrirFolha(`<h3>✓ ${esc(nome.charAt(0).toUpperCase() + nome.slice(1))} aceitou?</h3>
       ${opc ? vv.evs.map((e, i) => `<div class="ac-ev"><div class="ac-tit">📅 ${vv.evs.length > 1 ? (i + 1) + '. ' : ''}${esc(e.nome || s.evento || 'Evento')}${e.data ? ' · ' + dataPT(e.data) : ''}</div>
         ${tratado(e) ? '<div class="hint" style="margin:0">Já está tratado (está na Agenda ou em Orçamentos).</div>' : `<div class="esc-grid">
           ${vv.lista.map((o, k) => chip(e.id, o.id, `<b>${vv.lista.length > 1 ? (k + 1) + '. ' : ''}${esc(o.t || 'Opção')}</b><span>${eur(o.p)}</span>`)).join('')}
-          ${vv.oferta ? chip(e.id, 'oferta', `<b>🎁 ${esc(vv.oferta.t || 'Oferta especial')}</b><span>${eur(r2(vv.oferta.especial / vv.evs.length))}${vv.evs.length > 1 ? ' por evento' : ''}</span>`, 'of') : ''}
+          ${vv.oferta ? chip(e.id, 'oferta', `<b>🎁 ${esc(textosOferta(vv).titulo)}${vv.lista.find(x => x.id === vv.oferta.opcaoId) ? '<br><small style="font-weight:400;color:var(--muted)">' + esc(vv.lista.find(x => x.id === vv.oferta.opcaoId).t) + (vv.evs.length > 1 ? ' em todas as datas' : '') + '</small>' : ''}</b><span>${eur(r2(vv.oferta.especial / vv.evs.length))}${vv.evs.length > 1 ? ' cada' : ''}</span>`, 'of') : ''}
           ${chip(e.id, 'nao', '<b>✗ Não quis</b>', 'nao')}${vv.evs.length > 1 ? chip(e.id, '', '<b>⏳ Ainda não decidiu</b>', 'dep') : ''}</div>
           ${esc0[e.id] && esc0[e.id] !== 'nao' && !e.data ? `<label class="mini" style="margin-top:8px">Data deste evento<input type="date" data-acdata="${esc(e.id)}" value="${esc(datas[e.id] || '')}"></label>` : ''}`}</div>`).join('')
       : `<div class="preview"><div class="row"><span class="k">${esc(s.evento || 'Evento')}</span><span class="v">${eur(s.recebido)}</span></div></div>
@@ -1582,7 +1734,11 @@ function abrirAceitar(s) {
       ${tot ? `<div class="preview"><div class="row"><span class="k"><b>Total aceite</b></span><span class="v" style="font-size:18px;color:var(--accent)">${eur(tot)}</span></div></div>
         <label>Já pagou o sinal? (€)</label><div class="kmline"><input id="acSinal" inputmode="decimal" placeholder="0">${pct ? `<button class="btn sm" type="button" id="acSinalPct">${fmtIn(pct)}% = ${eur(r2(tot * pct / 100))}</button>` : ''}</div>` : ''}
       <div class="actions"><button class="btn" type="button" id="acCancelar">Cancelar</button><button class="btn pri" type="button" id="acOk">Confirmar</button></div>`);
-    $('sheetBody').onclick = e => { const b = e.target.closest('[data-ac]'); if (!b) return; const sv = $('acSinal')?.value || ''; esc0[b.dataset.ac] = b.dataset.val; render(); if ($('acSinal')) $('acSinal').value = sv; };
+    $('sheetBody').onclick = e => { const b = e.target.closest('[data-ac]'); if (!b) return; const sv = $('acSinal')?.value || '', val = b.dataset.val;
+      // o preço especial só vale para todas as datas: escolher num dia marca os outros; trocar num dia desmarca os outros
+      if (opc && val === 'oferta') v.evs.forEach(x => { if (!tratado(x)) esc0[x.id] = 'oferta'; });
+      else { if (opc && esc0[b.dataset.ac] === 'oferta') v.evs.forEach(x => { if (!tratado(x) && x.id !== b.dataset.ac && esc0[x.id] === 'oferta') esc0[x.id] = ''; }); esc0[b.dataset.ac] = val; }
+      render(); if ($('acSinal')) $('acSinal').value = sv; };
     $('sheetBody').oninput = e => { const k = e.target.dataset.acdata; if (k) datas[k] = e.target.value; };
     if ($('acSinalPct')) $('acSinalPct').onclick = () => { $('acSinal').value = fmtIn(r2(tot * pct / 100)); };
     $('acCancelar').onclick = fecharFolha;
@@ -1640,7 +1796,7 @@ function irPara(v) {
 }
 $('fab').onclick = () => vista === 'servicos' ? formServico()
   : vista === 'agenda' ? formServico({ data: agSel >= hoje() ? agSel : hoje(), estado: 'confirmado', pago: 0 })
-  : vista === 'orcamentos' ? assistenteOrc()
+  : vista === 'orcamentos' ? editorOrc()
   : formCompra();
 $('listaServicos').onclick = e => { if (e.target.closest('[data-link]')) return; const b = e.target.closest('[data-serv]'); if (b) formServico(S.servicos.find(s => s.id === b.dataset.serv)); };
 $('r-orc-box').onclick = () => irPara('orcamentos');
@@ -2030,9 +2186,10 @@ function simulador(opts = {}) {
   ['sDesl', 'sComb', 'sCons', 'sFotos', 'sRolo', 'sOutros', 'sMargem', 'sPreco'].forEach(i => $(i).oninput = calc);
   calc();
   if (opts.doAssistente) {
-    $('sVoltar').onclick = () => wzRender();
+    $('sVoltar').onclick = () => edRender();
     $('sUsar').onclick = () => { const r = calc(); if (!r.preco) return toast('Ainda não há preço — preenche os custos ou o preço', 'erro');
-      Object.assign(W, { modo: 'unico', preco: fmtIn(r2(r.preco)), comDesc: false, passo: 2 }); wzRender(); toast('Preço do simulador aplicado'); };
+      const vazia = ED.opcoes.find(o => !num(o.p)); if (vazia) vazia.p = fmtIn(r2(r.preco)); else ED.opcoes.push({ id: uid(), t: '', d: '', p: fmtIn(r2(r.preco)) });
+      edRender(); toast('Preço do simulador posto nas opções'); };
     return;
   }
   $('sCriar').onclick = () => {
@@ -2115,7 +2272,7 @@ function desenharCfg() {
     <button class="x" data-cdel="${i}">×</button></div>`).join('') : '<div class="hint" style="margin-bottom:10px">Ainda não há carros.</div>';
   $('cfgInvPor').innerHTML = c.pessoas.map((p, i) => `<option value="${i}" ${i === c.investimentoPor ? 'selected' : ''}>${esc(p)}</option>`).join('');
   $('cfgEmpNome').value = c.empresa.nome || ''; $('cfgEmpTel').value = c.empresa.telefone || ''; $('cfgEmpTel2').value = c.empresa.telefone2 || ''; $('cfgEmpEmail').value = c.empresa.email || ''; $('cfgEmpInsta').value = c.empresa.insta || ''; $('cfgEmpFrase').value = c.empresa.frase || '';
-  $('cfgSinal').value = c.sinalPct ? fmtIn(c.sinalPct) : ''; $('cfgValidade').value = c.validade || ''; $('cfgCondicoes').value = c.condicoes || '';
+  $('cfgSinal').value = c.sinalPct ? fmtIn(c.sinalPct) : ''; $('cfgValidade').value = c.validade || ''; $('cfgCondicoes').value = c.condicoes || ''; $('cfgIncluiSempre').value = c.incluiSempre || '';
   $('cfgMsgs').innerHTML = MSG_DEF.map(([id, nome, def]) => `<div class="msg-cfg"><div class="hd"><b>${esc(nome)}</b>${(c.mensagens[id] ?? def) !== def ? `<button type="button" data-mrepor="${id}">Repor original</button>` : ''}</div>
     <textarea rows="3" data-mtpl="${id}">${esc(c.mensagens[id] ?? def)}</textarea></div>`).join('');
 }
@@ -2148,6 +2305,7 @@ $('cfgInvPor').onchange = e => { cfgRascunho.investimentoPor = +e.target.value; 
 $('cfgSinal').oninput = e => { cfgRascunho.sinalPct = Math.min(100, num(e.target.value)); cfgSujo = true; };
 $('cfgValidade').oninput = e => { cfgRascunho.validade = Math.round(num(e.target.value)); cfgSujo = true; };
 $('cfgCondicoes').oninput = e => { cfgRascunho.condicoes = e.target.value; cfgSujo = true; };
+$('cfgIncluiSempre').oninput = e => { cfgRascunho.incluiSempre = e.target.value; cfgSujo = true; };
 $('cfgMsgs').oninput = e => { const id = e.target.dataset.mtpl; if (!id) return; cfgRascunho.mensagens[id] = e.target.value; cfgSujo = true; };
 $('cfgMsgs').onclick = e => { const id = e.target.dataset.mrepor; if (!id) return; delete cfgRascunho.mensagens[id]; cfgSujo = true; desenharCfg(); };
 $('guardarCfg').onclick = async () => {
@@ -2228,6 +2386,7 @@ function diferencasConfig(a, d) {
   if (num(a.sinalPct) !== num(d.sinalPct)) out.push(`Sinal: ${fmtIn(a.sinalPct)}% → ${fmtIn(d.sinalPct)}%`);
   if (num(a.validade) !== num(d.validade)) out.push(`Validade do orçamento: ${a.validade} → ${d.validade} dias`);
   if ((a.condicoes || '') !== (d.condicoes || '')) out.push('Condições do orçamento alteradas');
+  if ((a.incluiSempre ?? '') !== (d.incluiSempre ?? '')) out.push('“Inclui sempre” alterado');
   if (JSON.stringify(a.mensagens || {}) !== JSON.stringify(d.mensagens || {})) out.push('Mensagens prontas alteradas');
   return out;
 }
