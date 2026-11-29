@@ -109,6 +109,11 @@ label.mini{font-size:12px;margin:0;color:var(--muted)}label.mini input{margin-to
 .login h1{font-size:30px;margin:14px 0 6px}.login h1 span{color:var(--accent)}
 .login p{opacity:.8;margin:0 0 26px}
 .login img{width:96px;height:96px;border-radius:22px}
+.login-sep{margin:22px 0 10px;font-size:13px;opacity:.75}
+.login-form{display:flex;flex-direction:column;gap:10px;width:100%;max-width:280px}
+.login-form input{padding:12px 14px;border-radius:12px;border:0;font-size:16px;width:100%;box-sizing:border-box}
+.login-links{display:flex;flex-direction:column;gap:8px;margin-top:4px;font-size:13px}
+.login-links a{color:#fff;opacity:.85}
 .how{font-size:14px;color:var(--muted);line-height:1.5}
 .seg{display:flex;background:var(--line);border-radius:12px;padding:3px;margin-bottom:12px}
 .seg button{flex:1;border:0;background:none;padding:11px 6px;border-radius:10px;font-weight:600;color:var(--muted);cursor:pointer}
@@ -211,6 +216,13 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
   <h1>Memory<span>Box</span></h1>
   <p>Controlo simples — saber se dá lucro</p>
   <button class="btn pri" id="btnLogin" style="min-width:240px">Entrar com Google</button>
+  <div class="login-sep">ou com email e palavra-passe</div>
+  <form id="formEmail" class="login-form" autocomplete="on">
+    <input id="lgEmail" type="email" inputmode="email" autocomplete="username" placeholder="Email" required>
+    <input id="lgPass" type="password" autocomplete="current-password" placeholder="Palavra-passe (mín. 6)" minlength="6" required>
+    <button class="btn pri" type="submit">Entrar</button>
+    <div class="login-links"><a href="#" id="lgCriar">Primeira vez? Criar palavra-passe</a><a href="#" id="lgEsqueci">Esqueci-me da palavra-passe</a></div>
+  </form>
   <button class="btn-inst" data-instalar style="margin-top:18px;padding:10px 18px;background:transparent;border:1px solid rgba(255,255,255,.5)">⬇ Instalar a app no telemóvel</button>
 </div>
 
@@ -1344,10 +1356,50 @@ async function iniciarNuvem() {
   fb = { db, doc: F.doc, setDoc: F.setDoc, deleteDoc: F.deleteDoc };
   modo = 'nuvem';
   const emApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  // No iPhone/iPad o redirecionamento perde a sessão (o Safari separa github.io de firebaseapp.com): usa sempre janela.
+  const ehIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $('btnLogin').onclick = async () => {
     const p = new A.GoogleAuthProvider();
-    try { if (emApp()) return await A.signInWithRedirect(auth, p); await A.signInWithPopup(auth, p); }
-    catch (e) { if (e.code === 'auth/popup-blocked') return A.signInWithRedirect(auth, p); toast('Não foi possível entrar', 'erro'); }
+    try { if (emApp() && !ehIOS) return await A.signInWithRedirect(auth, p); await A.signInWithPopup(auth, p); }
+    catch (e) {
+      if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+      if (e.code === 'auth/popup-blocked' && !ehIOS) return A.signInWithRedirect(auth, p);
+      toast(ehIOS ? 'Não deu com a Google — entra com email e palavra-passe' : 'Não foi possível entrar', 'erro');
+    }
+  };
+  // ── Email e palavra-passe (funciona sempre, também no iPhone) ──
+  const lgEmail = () => $('lgEmail').value.trim().toLowerCase();
+  const errosEmail = {
+    'auth/invalid-credential': 'Email ou palavra-passe errados', 'auth/wrong-password': 'Email ou palavra-passe errados',
+    'auth/user-not-found': 'Ainda não tens palavra-passe — carrega em "Primeira vez"', 'auth/invalid-email': 'Email inválido',
+    'auth/weak-password': 'A palavra-passe tem de ter pelo menos 6 caracteres', 'auth/too-many-requests': 'Muitas tentativas. Espera um pouco',
+    'auth/operation-not-allowed': 'O login por email ainda não está ativo na Firebase', 'auth/network-request-failed': 'Sem rede'
+  };
+  const erroEmail = e => toast(errosEmail[e?.code] || 'Não foi possível entrar', 'erro');
+  $('formEmail').onsubmit = async ev => {
+    ev.preventDefault();
+    if (pessoaDoEmail(lgEmail()) < 0) return toast('Este email não está autorizado', 'erro');
+    try { await A.signInWithEmailAndPassword(auth, lgEmail(), $('lgPass').value); } catch (e) { erroEmail(e); }
+  };
+  $('lgCriar').onclick = async ev => {
+    ev.preventDefault();
+    const em = lgEmail(), pw = $('lgPass').value;
+    if (pessoaDoEmail(em) < 0) return toast('Escreve um email autorizado', 'erro');
+    if (pw.length < 6) return toast('Escolhe uma palavra-passe com pelo menos 6 caracteres', 'erro');
+    try {
+      const { user } = await A.createUserWithEmailAndPassword(auth, em, pw);
+      if (!user.emailVerified) { await A.sendEmailVerification(user); await A.signOut(auth); alert('Conta criada! Mandámos um email para ' + em + '. Abre-o, carrega no link de confirmação e depois volta aqui e carrega em Entrar.'); }
+    } catch (e) {
+      if (e.code === 'auth/email-already-in-use') {
+        try { await A.sendPasswordResetEmail(auth, em); alert('Este email já tem conta. Mandámos um email para ' + em + ' para definires a palavra-passe. Depois volta aqui e entra.'); } catch (e2) { erroEmail(e2); }
+      } else erroEmail(e);
+    }
+  };
+  $('lgEsqueci').onclick = async ev => {
+    ev.preventDefault();
+    const em = lgEmail();
+    if (pessoaDoEmail(em) < 0) return toast('Escreve primeiro o teu email', 'erro');
+    try { await A.sendPasswordResetEmail(auth, em); toast('Mandámos um email para mudares a palavra-passe'); } catch (e) { erroEmail(e); }
   };
   A.getRedirectResult(auth).catch(() => {});
   $('btnSair').style.display = 'block';
@@ -1357,6 +1409,10 @@ async function iniciarNuvem() {
     desligar.forEach(f => f()); desligar = [];
     if (user && pessoaDoEmail(user.email) < 0) {
       toast('Este email não está autorizado', 'erro'); await A.signOut(auth); return;
+    }
+    if (user && !user.emailVerified) {
+      try { await A.sendEmailVerification(user); } catch {}
+      await A.signOut(auth); alert('Falta confirmar o email. Mandámos um link para ' + user.email + ' — abre-o e depois entra outra vez.'); return;
     }
     if (!user) { $('app').style.display = 'none'; $('ecraLogin').style.display = 'flex'; return; }
     $('ecraLogin').style.display = 'none'; $('app').style.display = 'block';
