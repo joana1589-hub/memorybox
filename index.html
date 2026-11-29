@@ -99,6 +99,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-c
 .toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}.toast.erro{background:var(--bad)}
 .edit-line{display:grid;grid-template-columns:1fr 100px 40px;gap:8px;align-items:center;margin-bottom:8px}
+.ed-tam{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#7a6d80);margin:4px 0 8px 2px}.ed-tam button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;color:inherit;cursor:pointer}.ed-tam button.on{background:var(--ink,#2b1d33);color:#fff;border-color:transparent}
 .rolo-bloco{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px}
 .edit-line.rolo{grid-template-columns:1fr 1fr 40px;align-items:end;margin-top:6px}
 label.mini{font-size:12px;margin:0;color:var(--muted)}label.mini input{margin-top:3px;color:var(--ink)}
@@ -741,7 +742,8 @@ function lotes() {
 }
 function alocarFotos() {
   const h = hoje(), Ls = lotes().map(l => ({ ...l, usadas: 0, reservadas: 0, gasto: 0 })), porServ = {}, semStock = {};
-  const ordem = S.servicos.filter(s => ativo(s) && num(s.fotos) > 0).sort((a, b) => (a.data || '').localeCompare(b.data || '') || (a.criado || 0) - (b.criado || 0));
+  const gastas = S.compras.filter(c => c.tipo === 'Fotos gastas' && num(c.fotos) > 0).map(c => ({ id: 'g:' + c.id, data: c.data || '', fotos: num(c.fotos), tamanho: c.tamanho || '10x15', loteId: c.loteId || '', criado: 0 }));
+  const ordem = [...S.servicos.filter(s => ativo(s) && num(s.fotos) > 0), ...gastas].sort((a, b) => (a.data || '').localeCompare(b.data || '') || (a.criado || 0) - (b.criado || 0));
   for (const s of ordem) {
     const P = tamServ(s), fut = (s.data || '') > h, total = num(s.fotos); let falta = total, custo = 0; const usou = [];
     const tirar = (l, forcar) => { const f = fatorLote(l, P), livres = Math.max(0, (l.fotos - l.gasto) / f), n = forcar ? falta : Math.min(falta, livres); if (n <= 1e-9) return;
@@ -849,7 +851,9 @@ function renderExtrasResumo(C) {
       ${x.ativos.map(l => `<div class="d" style="margin-top:3px">• <b>${esc(l.nome)}</b>${l.data ? ' (' + dataPT(l.data) + ')' : ''} — restam ${fotosN(l.fotos - l.usadas)} · ${eur4(l.cf)}/foto</div>`).join('')}
       ${x.semRolo ? `<div class="d" style="margin-top:3px;color:var(--warn)">${fotosN(x.semRolo)} fotos de serviços passados sem rolo registado — falta registar uma compra (ou rolos que já tinham, em Ajustes).</div>` : ''}
       ${x.gastos ? `<div class="d" style="margin-top:3px;opacity:.7">${x.gastos} rolo${x.gastos > 1 ? 's' : ''} já gasto${x.gastos > 1 ? 's' : ''} (escondido${x.gastos > 1 ? 's' : ''})</div>` : ''}</div>`; }).join('') : '<div class="hint" style="margin:0">Ainda não há rolos.</div>')
+    + '<button class="btn sm" type="button" id="rGasto" style="margin-top:10px">🧪 Tirar fotos gastas (testes, erros)</button>'
     + '<div class="hint">Para somar rolos ao stock, regista a compra em Compras com o tipo “Rolo”.</div>';
+  $('rGasto').onclick = () => formGasto();
   desenharGrafico(C);
   renderAtencao(C);
 }
@@ -957,7 +961,9 @@ function render() {
 
   // Compras
   const lc = [...S.compras].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
-  $('listaCompras').innerHTML = lc.length ? lc.map(c => `<button class="item" data-comp="${esc(c.id)}">
+  $('listaCompras').innerHTML = lc.length ? lc.map(c => c.tipo === 'Fotos gastas' ? `<button class="item" data-comp="${esc(c.id)}">
+      <div class="top"><span class="t">🧪 ${fotosN(num(c.fotos))} fotos ${esc(c.tamanho || '10x15')} gastas</span><span class="amt">−${fotosN(num(c.fotos))}</span></div>
+      <div class="m">${dataPT(c.data)}${c.obs ? ' · ' + esc(c.obs) : ''}</div></button>` : `<button class="item" data-comp="${esc(c.id)}">
       <div class="top"><span class="t">${esc(c.descricao || 'Compra')}</span><span class="amt">${eur(c.total)}</span></div>
       <div class="m">${dataPT(c.data)}${c.tipo ? ' · ' + esc(c.tipo) : ''}${c.tipo === 'Rolo' && num(c.quantidade) ? ` · ${num(c.quantidade)} rolo${num(c.quantidade) > 1 ? 's' : ''} ${c.tamanho || tamRolo(S.config.rolos.find(r => r.id === c.roloId))}` : ''}${c.obs ? ' · ' + esc(c.obs) : ''}</div>
       <div class="chips"><span class="chip">${esc(P[0])} ${eur(c.p1)}</span><span class="chip">${esc(P[1])} ${eur(c.p2)}</span></div>
@@ -984,8 +990,8 @@ function valorOpcoes(s) {
   const nEv = evs.length;
   // preço do que o cliente escolheu para um evento (a oferta divide-se pelos eventos do orçamento)
   const preco = id => { const e = esc[id];
-    if (e === 'oferta' && of) return { t: (lista.find(x => x.id === of.opcaoId)?.t ? lista.find(x => x.id === of.opcaoId).t + ' (preço especial)' : of.t || 'Preço especial'), p: r2(of.especial / nEv), desc: r2(Math.max(0, of.habitual - of.especial) / nEv) };
-    const o = lista.find(x => x.id === e); return o ? { t: o.t, p: num(o.p), desc: 0 } : null; };
+    if (e === 'oferta' && of) { const oo = lista.find(x => x.id === of.opcaoId); return { t: (oo?.t ? oo.t + ' (preço especial)' : of.t || 'Preço especial'), p: r2(of.especial / nEv), desc: r2(Math.max(0, of.habitual - of.especial) / nEv), tam: oo?.tam || '10x15' }; }
+    const o = lista.find(x => x.id === e); return o ? { t: o.t, p: num(o.p), desc: 0, tam: o.tam || '10x15' } : null; };
   return { lista, oferta: of, min: ps.length ? Math.min(...ps) : 0, max: ps.length ? Math.max(...ps) : 0, escolhida: preco('main'), evs, esc, preco };
 }
 // eventos extra de um orçamento com várias opções: os aceites passam a serviços na sua data;
@@ -1005,7 +1011,7 @@ function criarLigados(reg, v, escolhas, aceitando, orig = {}) {
     }
     if (!pr) continue;
     out.push({ ...base, id, criado: Date.now(), data: e.data, hora: e.hora || '', evento: e.nome || reg.evento, recebido: pr.p, obs: `Do orçamento “${reg.evento || 'conjunto'}”`,
-      estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), localidade: e.local || '', modoOrc: 'unico', opcaoNome: pr.t, descontoValor: pr.desc });
+      estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), localidade: e.local || '', modoOrc: 'unico', opcaoNome: pr.t, descontoValor: pr.desc, tamanho: pr.tam, loteId: '' });
   }
   return out;
 }
@@ -1013,7 +1019,14 @@ const opcaoDePacote = p => ({ id: uid(), t: p.nome, d: linhasInclui(p.inclui).jo
 // sinal de cada orçamento: o escolhido no orçamento (0 = sem sinal) ou o dos Ajustes
 const pctSinal = s => s && s.sinalPct != null && s.sinalPct !== '' ? num(s.sinalPct) : num(S.config.sinalPct);
 // pontos de uma opção: os dela ou, se não tiver, os que "inclui sempre" (Ajustes)
-const pontosOpcao = o => linhasInclui(o.d).length ? linhasInclui(o.d) : linhasInclui(S.config.incluiSempre);
+const tamTxt = t => (t || '10x15').replace('x', ' × ');
+// "inclui sempre" com o tamanho certo (a linha do formato passa a dizer o tamanho da opção)
+function incluiPara(tam) { const L = linhasInclui(S.config.incluiSempre), re = /\d+\s*[x×]\s*\d+\s*(cm)?/i;
+  if (!tam) return L; const i = L.findIndex(l => re.test(l));
+  if (tam === 'mix') return i >= 0 ? L.map((l, j) => j === i ? 'Impressões no tamanho de cada opção' : l) : L;
+  if (i >= 0) return L.map((l, j) => j === i ? l.replace(re, tamTxt(tam) + ' cm') : l);
+  return [`Impressões em formato ${tamTxt(tam)} cm`, ...L]; }
+const pontosOpcao = o => linhasInclui(o.d).length ? linhasInclui(o.d) : incluiPara(o.tam || '10x15');
 // título e frase da oferta (se não foram escritos à mão, a app escreve a condição)
 function textosOferta(v) {
   const f = v.oferta; if (!f) return null; const N = v.evs.length, op = v.lista.find(x => x.id === f.opcaoId);
@@ -1253,7 +1266,7 @@ function criarPdf(s) {
     txt(fmtIn(q) || '1', cQ, y, { align: 'right' }); txt(eur(it.p), cP, y, { align: 'right' }); txt(eur(q * num(it.p)), D - 2, y, { align: 'right' });
     y += partes.length * 5 + 2; doc.setDrawColor(...LINHA); doc.line(M, y - 3, D, y - 3); y += 3;
   }
-  const inc = linhasInclui(S.config.incluiSempre);
+  const inc = incluiPara(tamServ(s));
   if (inc.length && !o.temItens || inc.length && o.itens.length === 1) { doc.setFontSize(9.5); doc.setTextColor(...CINZA);
     doc.splitTextToSize('Inclui: ' + semEmoji(inc.join(' · ')), D - M - 4).forEach(l => { doc.text(l, M + 2, y); y += 4.6; }); y += 3; }
   // totais
@@ -1677,18 +1690,18 @@ let ED = null;
 function opcoesUsadas() {
   const vistas = new Map();
   for (const s of [...S.servicos].sort((a, b) => (b.criado || 0) - (a.criado || 0))) {
-    const l = (s.opcoes || []).length ? s.opcoes : (s.itens || []).length === 1 ? [{ t: s.itens[0].d, p: s.itens[0].p }] : [];
-    for (const o of l) { const t = String(o.t || '').trim(); if (t && num(o.p) && !vistas.has(t.toLowerCase())) vistas.set(t.toLowerCase(), { t, p: num(o.p) }); }
+    const l = (s.opcoes || []).length ? s.opcoes : (s.itens || []).length === 1 ? [{ t: s.itens[0].d, p: s.itens[0].p, tam: tamServ(s) }] : [];
+    for (const o of l) { const t = String(o.t || '').trim(), tam = o.tam || tamServ(s), k = t.toLowerCase() + '|' + tam; if (t && num(o.p) && !vistas.has(k)) vistas.set(k, { t, p: num(o.p), tam }); }
   }
   return [...vistas.values()];
 }
 function editorOrc(s0 = {}) {
   const s = s0.id ? s0 : null, vo = s && s.modoOrc === 'opcoes' ? valorOpcoes(s) : null;
   let opcoes;
-  if (vo) opcoes = vo.lista.map(o => ({ id: o.id, t: o.t || '', d: o.d || '', p: fmtIn(o.p) }));
-  else if (s && (s.itens || []).length === 1 && !num(s.descontoValor)) opcoes = [{ id: uid(), t: s.itens[0].d || '', d: '', p: fmtIn(num(s.itens[0].p)) }];
-  else if (s && num(s.recebido)) opcoes = [{ id: uid(), t: s.pacoteNome || s.evento || '', d: '', p: fmtIn(num(s.recebido)) }];
-  else opcoes = [{ id: uid(), t: '', d: '', p: '' }];
+  if (vo) opcoes = vo.lista.map(o => ({ id: o.id, t: o.t || '', d: o.d || '', p: fmtIn(o.p), tam: o.tam || '10x15' }));
+  else if (s && (s.itens || []).length === 1 && !num(s.descontoValor)) opcoes = [{ id: uid(), t: s.itens[0].d || '', d: '', p: fmtIn(num(s.itens[0].p)), tam: tamServ(s) }];
+  else if (s && num(s.recebido)) opcoes = [{ id: uid(), t: s.pacoteNome || s.evento || '', d: '', p: fmtIn(num(s.recebido)), tam: tamServ(s) }];
+  else opcoes = [{ id: uid(), t: '', d: '', p: '', tam: '10x15' }];
   ED = { s, cliente: s0.cliente || '', telefone: s0.telefone || '', email: s0.email || '', evento: s ? s.evento || '' : '', local: s0.localidade || '',
     datas: [{ id: 'main', nome: '', data: s0.data || '', hora: s0.hora || '' }, ...(s0.eventosExtra || []).map(e => ({ ...e }))],
     opcoes, oferta: vo && vo.oferta ? { opcaoId: vo.oferta.opcaoId || '', especial: fmtIn(vo.oferta.especial), t: vo.oferta.t || '', d: vo.oferta.d || '' } : null,
@@ -1704,7 +1717,7 @@ function edOferta() {
 }
 function edRender() {
   const e = ED, N = e.datas.length, P = e.opcoes;
-  const sug = opcoesUsadas().filter(u => !P.some(o => String(o.t).trim().toLowerCase() === u.t.toLowerCase())).slice(0, 6);
+  const sug = opcoesUsadas().filter(u => !P.some(o => String(o.t).trim().toLowerCase() === u.t.toLowerCase() && (o.tam || '10x15') === u.tam)).slice(0, 6);
   const of = edOferta();
   abrirFolha(`<h3>${e.s ? 'Orçamento' : 'Novo orçamento'}</h3>
     <div class="two"><input data-e="cliente" list="dlCliE" value="${esc(e.cliente)}" placeholder="Nome do cliente" autocomplete="off">
@@ -1716,11 +1729,12 @@ function edRender() {
       ${i ? `<input class="ed-nome" data-ed="${i}" data-f="nome" value="${esc(d.nome || '')}" placeholder="Nome deste dia (opcional)">` : ''}`).join('')}
     <div class="ed-linha"><button class="btn sm" type="button" data-edadd>+ Outra data</button><input data-e="local" value="${esc(e.local)}" placeholder="Local (ex.: Anadia)"></div>
     <div class="ed-lbl">📸 ${P.length > 1 ? 'Opções para o cliente escolher' : 'Serviço e preço'}</div>
-    ${P.map((o, i) => `<div class="ed-op"><input data-eo="${i}" data-f="t" value="${esc(o.t)}" placeholder="${i ? 'Outra opção' : 'Ex.: 2 horas · até 300 fotos'}"><input data-eo="${i}" data-f="p" inputmode="decimal" value="${esc(o.p)}" placeholder="€">${P.length > 1 ? `<button class="x" type="button" data-eodel="${i}" aria-label="Tirar opção">×</button>` : '<span></span>'}</div>`).join('')}
+    ${P.map((o, i) => `<div class="ed-op"><input data-eo="${i}" data-f="t" value="${esc(o.t)}" placeholder="${i ? 'Outra opção' : 'Ex.: 2 horas · até 300 fotos'}"><input data-eo="${i}" data-f="p" inputmode="decimal" value="${esc(o.p)}" placeholder="€">${P.length > 1 ? `<button class="x" type="button" data-eodel="${i}" aria-label="Tirar opção">×</button>` : '<span></span>'}</div>
+      <div class="ed-tam">Fotos <button type="button" data-eotam="${i}" data-t="10x15" class="${(o.tam || '10x15') === '10x15' ? 'on' : ''}">10×15</button><button type="button" data-eotam="${i}" data-t="15x20" class="${o.tam === '15x20' ? 'on' : ''}">15×20</button></div>`).join('')}
     <button class="btn sm" type="button" data-eoadd style="margin-top:6px">+ Opção</button>
-    ${sug.length ? `<div class="ed-sug"><span>Usadas antes:</span>${sug.map(u => `<button type="button" data-eosug="${esc(u.t)}" data-p="${u.p}">+ ${esc(u.t)} <small>${eur(u.p)}</small></button>`).join('')}</div>` : ''}
+    ${sug.length ? `<div class="ed-sug"><span>Usadas antes:</span>${sug.map(u => `<button type="button" data-eosug="${esc(u.t)}" data-p="${u.p}" data-tam="${u.tam}">+ ${esc(u.t)} <small>${u.tam === '15x20' ? '15×20 · ' : ''}${eur(u.p)}</small></button>`).join('')}</div>` : ''}
     <div class="ed-inc">${e.editInclui ? `<label class="mini" style="margin:0">Todas as opções incluem (uma linha por ponto)<textarea id="edInc" rows="3" style="margin-top:4px;color:var(--ink)">${esc(S.config.incluiSempre || '')}</textarea></label><button class="btn sm" type="button" data-eincok style="margin-top:6px">Guardar</button>`
-      : `<span>Inclui sempre: ${esc(linhasInclui(S.config.incluiSempre).join(' · ') || '—')}</span><button type="button" data-eincedit>✎ mudar</button>`}</div>
+      : `<span>Inclui sempre: ${esc(incluiPara(P.every(o => o.tam === '15x20') ? '15x20' : P.some(o => o.tam === '15x20') ? 'mix' : '10x15').join(' · ') || '—')}</span><button type="button" data-eincedit>✎ mudar</button>`}</div>
     <div class="ed-tog"><button type="button" class="${e.oferta ? 'on' : ''}" data-etog="oferta">🎁 Preço especial</button><button type="button" class="${e.sinalOn ? 'on' : ''}" data-etog="sinal">💰 Sinal${e.sinalOn ? ' ' + esc(e.sinalPct) + '%' : ''}</button></div>
     ${e.oferta ? `<div class="oferta-box"><label class="mini" style="margin:0">Só se contratarem${N > 1 ? ` os ${N} eventos` : ''} com a opção:<select data-eof="opcaoId" style="margin-top:4px;color:var(--ink)">${P.map(o => `<option value="${esc(o.id)}" ${o.id === e.oferta.opcaoId ? 'selected' : ''}>${esc(o.t || 'opção sem nome')} — ${eur(num(o.p))}</option>`).join('')}</select></label>
       <div class="two" style="margin-top:8px"><label class="mini">Preço habitual<input value="${eur(of.habitual)}" readonly style="background:var(--bg)"></label><label class="mini">Preço especial${N > 1 ? ' (total)' : ''}<input data-eof="especial" inputmode="decimal" value="${esc(e.oferta.especial)}" placeholder="ex.: ${of.habitual ? Math.round(of.habitual * 0.9) : 800}"></label></div>
@@ -1743,9 +1757,10 @@ function edRender() {
   B.onclick = async ev => { const el = ev.target.closest('button'); if (!el) return; const d = el.dataset;
     if (d.edadd != null) { e.datas.push({ id: uid(), nome: '', data: '', hora: e.datas[0].hora || '' }); edRender(); const ds = B.querySelectorAll('[data-f=data]'); return ds[ds.length - 1]?.focus(); }
     if (d.eddel != null) { e.datas.splice(+d.eddel, 1); return edRender(); }
-    if (d.eoadd != null) { e.opcoes.push({ id: uid(), t: '', d: '', p: '' }); edRender(); const ts = B.querySelectorAll('[data-eo][data-f=t]'); return ts[ts.length - 1]?.focus(); }
+    if (d.eotam != null) { e.opcoes[+d.eotam].tam = d.t; return edRender(); }
+    if (d.eoadd != null) { e.opcoes.push({ id: uid(), t: '', d: '', p: '', tam: e.opcoes[e.opcoes.length - 1]?.tam || '10x15' }); edRender(); const ts = B.querySelectorAll('[data-eo][data-f=t]'); return ts[ts.length - 1]?.focus(); }
     if (d.eodel != null) { const [x] = e.opcoes.splice(+d.eodel, 1); if (e.oferta && e.oferta.opcaoId === x.id) e.oferta.opcaoId = e.opcoes[e.opcoes.length - 1]?.id || ''; return edRender(); }
-    if (d.eosug != null) { const vazia = e.opcoes.find(o => !String(o.t).trim() && !num(o.p)); const nova = { t: d.eosug, d: '', p: fmtIn(num(d.p)) };
+    if (d.eosug != null) { const vazia = e.opcoes.find(o => !String(o.t).trim() && !num(o.p)); const nova = { t: d.eosug, d: '', p: fmtIn(num(d.p)), tam: d.tam || '10x15' };
       if (vazia) Object.assign(vazia, nova); else e.opcoes.push({ id: uid(), ...nova }); return edRender(); }
     if (d.eincedit != null) { e.editInclui = true; edRender(); return $('edInc')?.focus(); }
     if (d.eincok != null) { await guardarConfig({ ...S.config, incluiSempre: $('edInc').value.trim() }); e.editInclui = false; toast('Guardado para todos os orçamentos'); return edRender(); }
@@ -1767,7 +1782,7 @@ function edRender() {
 // passa o ecrã para um registo de serviço (orçamento); devolve null se faltar alguma coisa
 function edRegisto() {
   const e = ED, rolo = S.config.rolos[0], N = e.datas.length;
-  const lista = e.opcoes.filter(o => String(o.t).trim() || num(o.p)).map(o => ({ id: o.id || uid(), t: String(o.t).trim() || 'Serviço', d: (o.d || '').trim(), p: num(o.p) }));
+  const lista = e.opcoes.filter(o => String(o.t).trim() || num(o.p)).map(o => ({ id: o.id || uid(), t: String(o.t).trim() || 'Serviço', d: (o.d || '').trim(), p: num(o.p), tam: o.tam || '10x15' }));
   if (!lista.length || !lista.some(o => o.p)) { toast('Escreve pelo menos uma opção com preço', 'erro'); return null; }
   const of = edOferta();
   if (e.oferta && (!of.op || !of.especial || of.especial >= of.habitual)) { toast('Completa o preço especial (ou desliga-o)', 'erro'); return null; }
@@ -1778,7 +1793,7 @@ function edRegisto() {
   Object.assign(reg, { cliente, telefone: e.telefone.trim(), email: (e.email || '').trim(), evento: e.evento.trim() || (cliente ? 'Evento de ' + cliente.split(/\s+/)[0] : 'Evento'),
     data: e.datas[0].data || '', hora: e.datas[0].hora || '', localidade: e.local.trim(), sinalPct: e.sinalOn ? num(e.sinalPct) : 0 });
   if (lista.length === 1 && N === 1 && !e.oferta)
-    Object.assign(reg, { modoOrc: 'unico', itens: [{ id: uid(), tipo: 'livre', d: lista[0].t, q: 1, p: lista[0].p }], desc: null, subtotal: lista[0].p, descontoValor: 0, recebido: lista[0].p,
+    Object.assign(reg, { modoOrc: 'unico', tamanho: lista[0].tam, itens: [{ id: uid(), tipo: 'livre', d: lista[0].t, q: 1, p: lista[0].p }], desc: null, subtotal: lista[0].p, descontoValor: 0, recebido: lista[0].p,
       opcoes: [], oferta: null, eventosExtra: [], escolhas: null, opcaoEscolhida: '', opcaoNome: '' });
   else {
     const extras = e.datas.slice(1).map(d => ({ id: d.id, nome: (d.nome || '').trim(), data: d.data || '', hora: d.hora || '', local: e.local.trim() }));
@@ -1838,7 +1853,7 @@ function abrirAceitar(s) {
       const semData = evs.find(e => aceite(e.id) && !tratado(e) && !e.data); if (semData) return toast(`Falta a data de “${semData.nome || s.evento || 'evento'}”`, 'erro');
       const reg = { ...s, data: datas.main || s.data || '', eventosExtra: extras, escolhas: { ...esc0 } };
       const vr = valorOpcoes({ ...reg, opcaoEscolhida: esc0.main }), pr = vr.preco('main');
-      Object.assign(reg, { opcaoEscolhida: pr ? esc0.main : '', opcaoNome: pr ? pr.t : '', recebido: pr ? pr.p : 0, descontoValor: pr ? pr.desc : 0 });
+      Object.assign(reg, { opcaoEscolhida: pr ? esc0.main : '', opcaoNome: pr ? pr.t : '', recebido: pr ? pr.p : 0, descontoValor: pr ? pr.desc : 0, ...(pr ? { tamanho: pr.tam, loteId: '' } : {}) });
       const principalPendente = !esc0.main;
       if (pr) Object.assign(reg, { estado: 'confirmado', orcFase: 'aceite', respostaEm: hoje(), pago: 0 });
       else if (esc0.main === 'nao') Object.assign(reg, { estado: 'cancelado', orcFase: 'recusado', respostaEm: hoje() });
@@ -1952,7 +1967,7 @@ $('fab').onclick = () => vista === 'servicos' ? escolherNovo()
 $('listaServicos').onclick = e => { if (e.target.closest('[data-link]')) return; const b = e.target.closest('[data-serv]'); if (b) formServico(S.servicos.find(s => s.id === b.dataset.serv)); };
 $('r-orc-box').onclick = () => irPara('orcamentos');
 $('r-prox').onclick = e => { const b = e.target.closest('[data-serv]'); if (b) formServico(S.servicos.find(s => s.id === b.dataset.serv)); };
-$('listaCompras').onclick = e => { const b = e.target.closest('[data-comp]'); if (b) formCompra(S.compras.find(c => c.id === b.dataset.comp)); };
+$('listaCompras').onclick = e => { const b = e.target.closest('[data-comp]'); if (!b) return; const c = S.compras.find(c => c.id === b.dataset.comp); c && c.tipo === 'Fotos gastas' ? formGasto(c) : formCompra(c); };
 
 // ── FOLHA (formulário deslizante) ──
 function abrirFolha(html) { $('sheetBody').innerHTML = html; $('sheetBg').style.display = 'block'; requestAnimationFrame(() => $('sheet').classList.add('open')); }
@@ -2288,7 +2303,7 @@ function formServico(s) {
     ligados = [];
     if (modoOrc === 'opcoes') {
       const v = estadoOps(), mainEsc = escolhas.main || '';
-      Object.assign(reg, { itens: [], desc: null, subtotal: '', opcoes: v.lista.map(({ id, t, d, p }) => ({ id, t: (t || '').trim(), d: (d || '').trim(), p: num(p) })),
+      Object.assign(reg, { itens: [], desc: null, subtotal: '', opcoes: v.lista.map(({ id, t, d, p, tam }) => ({ id, t: (t || '').trim(), d: (d || '').trim(), p: num(p), tam: tam || '10x15' })),
         oferta: v.oferta, eventosExtra: extras.map(({ id, nome, data, hora, local }) => ({ id, nome: (nome || '').trim(), data: data || '', hora: hora || '', local: (local || '').trim() })),
         escolhas: Object.fromEntries(v.evs.map(e => [e.id, escolhas[e.id] || ''])), opcaoEscolhida: v.escolhida ? mainEsc : '', opcaoNome: v.escolhida ? v.escolhida.t : '',
         recebido: v.escolhida ? v.escolhida.p : 0, descontoValor: v.escolhida ? v.escolhida.desc : 0 });
@@ -2405,6 +2420,23 @@ function simulador(opts = {}) {
 }
 $('btnSim').onclick = simulador;
 
+// fotos gastas fora dos serviços (testes, impressões falhadas…): tiram ao stock do rolo
+function formGasto(g0) {
+  const novo = !g0, g = { id: uid(), tipo: 'Fotos gastas', data: hoje(), tamanho: '10x15', loteId: '', fotos: '', obs: '', total: 0, p1: 0, p2: 0, ...(g0 || {}) };
+  abrirFolha(`<h3>🧪 Fotos gastas</h3>
+    <div class="hint" style="margin-top:0">Fotos que saíram do rolo sem ser num serviço — testes, impressões que falharam, ofertas… Tiram ao stock.</div>
+    <div class="two"><div><label>Data</label><input type="date" id="gData" value="${esc(g.data)}"></div>
+    <div><label>Tamanho</label><select id="gTam">${TAMANHOS.map(t => `<option ${t === g.tamanho ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    <label>Rolo</label><select id="gLote">${opLotes(g.tamanho, g.loteId)}</select>
+    <label>Quantas fotos?</label><input id="gFotos" inputmode="numeric" value="${esc(g.fotos)}">
+    <label>Motivo (opcional)</label><input id="gObs" value="${esc(g.obs)}" placeholder="Ex.: testes da impressora">
+    <div class="actions">${novo ? '' : '<button class="btn del" id="gDel">Apagar</button>'}<button class="btn pri" id="gOk">Guardar</button></div>`);
+  $('gTam').onchange = () => { $('gLote').innerHTML = opLotes($('gTam').value, ''); };
+  $('gOk').onclick = async () => { const f = Math.round(num($('gFotos').value)); if (!f) return toast('Escreve quantas fotos', 'erro');
+    await guardar('compras', { ...g, data: $('gData').value || hoje(), tamanho: $('gTam').value, loteId: $('gLote').value, fotos: f, obs: $('gObs').value.trim(), descricao: `${f} fotos gastas` });
+    fecharFolha(); toast('Tirado ao stock'); };
+  if (!novo) $('gDel').onclick = async () => { if (confirm('Apagar este registo?')) { await apagar('compras', g.id); fecharFolha(); toast('Apagado'); } };
+}
 function formCompra(c) {
   const novo = !c; c = c || { data: hoje(), descricao: '', total: '', p1: '', p2: '', tipo: 'Rolo', obs: '' };
   const P = S.config.pessoas, tipos = ['Rolo', 'Material', 'Equipamento', 'Outro'];
