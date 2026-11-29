@@ -1411,13 +1411,15 @@ function wzRender() {
         <label class="mini" style="margin-top:6px">Local<input data-wev="${i}" data-f="local" value="${esc(e.local)}" placeholder="Ex.: Anadia"></label></div>`).join('')}
       <button class="btn block" type="button" data-waddev style="margin-top:10px">📅 + Outra data (outro evento)</button>
       <div class="hint">Ainda não sabes a data? Podes deixar em branco.</div>
-      <button class="linkbtn" type="button" data-wcompleto>Prefiro o formulário completo</button>`;
+      <button class="linkbtn" type="button" data-wsim>🚗 Ver distância e custos (opcional)</button>
+      <button class="linkbtn" type="button" data-wcompleto style="margin-top:0">Prefiro o formulário completo</button>`;
   } else if (w.passo === 2) {
     h += `<div class="hint" style="margin:0 0 8px">Como queres dar o preço${multi ? ` (vale para as ${w.eventos.length} datas)` : ''}?</div>
       ${wzCard('unico', '💶', 'Um preço', 'Escreves o valor', w.modo === 'unico')}
       ${P.length ? wzCard('pacote', '📦', 'Um pacote', 'Escolhes um dos vossos pacotes', w.modo === 'pacote') : ''}
       ${wzCard('opcoes', '🔀', 'Dar opções ao cliente', 'Várias opções para ele escolher', w.modo === 'opcoes')}`;
     if (w.modo === 'unico') h += `<div class="wz-box"><label style="margin-top:0">Valor (€)</label><input data-w="preco" inputmode="decimal" value="${esc(w.preco)}" placeholder="Ex.: 350">${wzDescHtml()}</div>`;
+    h += '<button class="linkbtn" type="button" data-wsim>🚗 Não sabes quanto pedir? Ver distância e custos</button>';
     if (w.modo === 'pacote') h += `<div class="wz-box">${P.map(p => `<button type="button" class="pac-pick${w.pacoteId === p.id ? ' on' : ''}" data-wpac="${esc(p.id)}"><span class="top"><b>${esc(p.nome)}</b><span>${eur(p.preco)}</span></span>${p.inclui ? `<small>${esc(linhasInclui(p.inclui).join(' · '))}</small>` : ''}</button>`).join('')}${w.pacoteId ? wzDescHtml() : ''}</div>`;
     if (w.modo === 'opcoes') h += `<div class="wz-box">${P.length ? '<div class="hint" style="margin:0 0 4px">Toca nos pacotes que queres mostrar:</div>' : ''}
       ${P.map(p => `<button type="button" class="pac-pick${w.pacs.includes(p.id) ? ' on' : ''}" data-wpacs="${esc(p.id)}"><span class="top"><b><span class="cx">${w.pacs.includes(p.id) ? '☑' : '☐'}</span> ${esc(p.nome)}</b><span>${eur(p.preco)}</span></span>${p.inclui ? `<small>${esc(linhasInclui(p.inclui).join(' · '))}</small>` : ''}</button>`).join('')}
@@ -1463,6 +1465,7 @@ function wzRender() {
     if (d.wopdel != null) { w.extras.splice(+d.wopdel, 1); return wzRender(); }
     if (d.waddev != null) { w.eventos.push({ id: uid(), nome: '', data: '', hora: w.eventos[0].hora || '', local: w.eventos[0].local || '' }); return wzRender(); }
     if (d.wevdel != null) { w.eventos.splice(+d.wevdel, 1); return wzRender(); }
+    if (d.wsim != null) return simulador({ local: w.eventos[0].local || '', doAssistente: true });
     if (d.wcompleto != null) return formServico({ cliente: w.cliente, telefone: w.telefone, email: w.email, evento: w.evento, data: w.eventos[0].data, hora: w.eventos[0].hora, localidade: w.eventos[0].local, estado: 'orcamento', orcFase: 'pedido', pago: 0, pedidoEm: hoje() });
     if (d.wvoltar != null) { w.passo--; return wzRender(); }
     if (d.wseguinte != null) {
@@ -1575,8 +1578,9 @@ let vista = 'resumo';
 const EM_MAIS = ['compras', 'historico', 'config', 'clientes', 'relatorio'];
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => b.dataset.v === 'mais' ? abrirMais() : irPara(b.dataset.v));
 function abrirMais() {
-  abrirFolha(`<h3>Mais</h3><div class="mais-grid"><button data-ir="relatorio"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Relatório<small>Faturado, lucro e eventos por mês e por ano</small></span></button><button data-ir="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Clientes<small>Contactos e histórico de cada cliente</small></span></button><button data-ir="compras"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 016 0"/></svg><span>Compras<small>Rolos e outras despesas</small></span></button><button data-ir="historico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico<small>Todos os movimentos e quem os fez</small></span></button><button data-ir="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Ajustes<small>Rolos, carros, combustível, sócias, cópias</small></span></button></div>`);
+  abrirFolha(`<h3>Mais</h3><div class="mais-grid"><button data-ir="relatorio"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Relatório<small>Faturado, lucro e eventos por mês e por ano</small></span></button><button data-ir="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Clientes<small>Contactos e histórico de cada cliente</small></span></button><button data-sim><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h4"/></svg><span>Simulador<small>Distância, combustível, custos e preço a pedir</small></span></button><button data-ir="compras"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 016 0"/></svg><span>Compras<small>Rolos e outras despesas</small></span></button><button data-ir="historico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico<small>Todos os movimentos e quem os fez</small></span></button><button data-ir="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Ajustes<small>Rolos, carros, combustível, sócias, cópias</small></span></button></div>`);
   $('sheetBody').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { fecharFolha(); irPara(b.dataset.ir); });
+  $('sheetBody').querySelector('[data-sim]').onclick = () => simulador();
 }
 function irPara(v) {
   vista = v;
@@ -1909,9 +1913,11 @@ function formServico(s) {
 
 // ── SIMULADOR DE ORÇAMENTO ──
 let simUltimo = { local: '', km: 0 }, simVals = null;
-function simulador() {
+function simulador(opts = {}) {
+  if (opts.local && opts.local.trim() !== simUltimo.local) simUltimo = { local: opts.local.trim(), km: 0 };
   const v = simVals || { carroId: S.config.carros.length === 1 ? S.config.carros[0].id : '', desl: 1, fotos: '', roloId: S.config.rolos[0]?.id || '', margem: 60, outros: '', preco: '', pacoteId: '', horas: '' };
-  abrirFolha(`<h3>Simulador de orçamento</h3>
+  abrirFolha(`<h3>🧮 Simulador</h3>
+    <div class="hint" style="margin:-8px 0 10px">Para ter uma noção da distância, do que se gasta e do preço a pedir. Não fica guardado nada.</div>
     <div class="two"><div><label style="margin-top:0">Pacote</label>${htmlPacotes('sPacote', v.pacoteId)}</div>
     <div><label style="margin-top:0">Horas</label><input id="sHoras" inputmode="decimal" value="${esc(v.horas)}" placeholder="do pacote"></div></div>
     <div class="hint" id="sPacoteHint"></div>
@@ -1928,7 +1934,7 @@ function simulador() {
     <div id="sSug"></div>
     <label>Preço que vais pedir (€)</label><input id="sPreco" inputmode="decimal" value="${esc(v.preco)}" placeholder="opcional">
     <div class="preview" id="sLucro" style="display:none"></div>
-    <div class="actions"><button class="btn pri" id="sCriar">Guardar como orçamento</button></div>`);
+    <div class="actions">${opts.doAssistente ? '<button class="btn" id="sVoltar">‹ Voltar ao orçamento</button><button class="btn pri" id="sUsar">Usar este preço</button>' : '<button class="btn pri" id="sCriar">Guardar como orçamento</button>'}</div>`);
   const consDoCarro = () => { const c = S.config.carros.find(c => c.id === $('sCarro').value); $('sCons').value = c && num(c.consumo) ? String(c.consumo).replace('.', ',') : ''; };
   consDoCarro();
   const kmValidos = ligarKm('s', simUltimo, () => calc());
@@ -1971,6 +1977,12 @@ function simulador() {
   pacoteSim(false);
   ['sDesl', 'sComb', 'sCons', 'sFotos', 'sRolo', 'sOutros', 'sMargem', 'sPreco'].forEach(i => $(i).oninput = calc);
   calc();
+  if (opts.doAssistente) {
+    $('sVoltar').onclick = () => wzRender();
+    $('sUsar').onclick = () => { const r = calc(); if (!r.preco) return toast('Ainda não há preço — preenche os custos ou o preço', 'erro');
+      Object.assign(W, { modo: 'unico', preco: fmtIn(r2(r.preco)), comDesc: false, passo: 2 }); wzRender(); toast('Preço do simulador aplicado'); };
+    return;
+  }
   $('sCriar').onclick = () => {
     const r = calc(); fecharFolha();
     setTimeout(() => formServico({ localidade: $('sLocal')?.value || simUltimo.local, km: r.km, kmMin: simUltimo.min, kmAprox: simUltimo.aprox, kmNome: simUltimo.nome,
