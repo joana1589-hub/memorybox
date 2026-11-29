@@ -1364,9 +1364,9 @@ async function iniciarNuvem() {
   // ── Email e palavra-passe (funciona sempre, também no iPhone) ──
   const lgEmail = () => $('lgEmail').value.trim().toLowerCase();
   const errosEmail = {
-    'auth/invalid-credential': 'Email ou palavra-passe errados', 'auth/wrong-password': 'Email ou palavra-passe errados',
+    'auth/invalid-credential': 'Palavra-passe errada — ou ainda não a criaste: carrega em "Primeira vez"', 'auth/wrong-password': 'Palavra-passe errada — ou ainda não a criaste: carrega em "Primeira vez"',
     'auth/user-not-found': 'Ainda não tens palavra-passe — carrega em "Primeira vez"', 'auth/invalid-email': 'Email inválido',
-    'auth/weak-password': 'A palavra-passe tem de ter pelo menos 6 caracteres', 'auth/too-many-requests': 'Muitas tentativas. Espera um pouco',
+    'auth/weak-password': 'A palavra-passe tem de ter pelo menos 6 caracteres', 'auth/too-many-requests': 'Muitas tentativas. Espera 15 min — ou carrega em "Primeira vez" para criar a palavra-passe',
     'auth/operation-not-allowed': 'O login por email ainda não está ativo na Firebase', 'auth/network-request-failed': 'Sem rede'
   };
   const erroEmail = e => toast(errosEmail[e?.code] || 'Não foi possível entrar', 'erro');
