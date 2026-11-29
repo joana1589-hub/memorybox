@@ -46,3 +46,11 @@ Os dados reais (serviços, compras, preços) ficam só na Firebase, protegidos p
 ## Atualizações
 Sempre que alterares a app, muda `const VERSAO = 'memorybox-v1';` no `sw.js` (v2, v3…)
 para os telemóveis apanharem a versão nova.
+
+## Orçamentos, mensagens, clientes e relatório
+- **Detalhe do preço** (no serviço/orçamento): linhas livres, pacote como base e desconto em € ou % com motivo. "Quero cobrar…" calcula o desconto sozinho.
+- **📄 PDF**: gera o orçamento com logótipo, linhas, desconto, sinal e condições, pronto a enviar. Contactos, sinal, validade e condições em Ajustes → Orçamentos em PDF.
+- **💬 Mensagem**: mensagens prontas para o WhatsApp, com os dados do evento. Textos editáveis em Ajustes → Mensagens prontas.
+- **Mais → Clientes**: lista feita a partir dos serviços (telefone ou nome do cliente).
+- **Mais → Relatório**: faturado, lucro, eventos, média, descontos e taxa de aceitação por ano.
+- **Resumo → Precisa de atenção**: eventos de hoje/amanhã, dinheiro por receber, eventos sem sinal, orçamentos sem resposta e pedidos por enviar.

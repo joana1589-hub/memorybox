@@ -202,6 +202,39 @@ nav button{font-size:12px;padding-left:0;padding-right:0}
 .pac-lista .pc b{font-size:15.5px}.pac-lista .pc .pr{font-weight:800;white-space:nowrap}
 .pac-lista .pc .inc{font-size:13px;color:var(--muted);margin-top:2px}
 details.pacotes{background:var(--card);border-radius:14px;padding:4px 14px;margin-bottom:12px}
+textarea{resize:vertical;line-height:1.4}
+.att{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.att:last-child{border-bottom:0}
+.att .ic{font-size:20px;width:28px;text-align:center;flex:none}
+.att .tx{flex:1;min-width:0;font-size:14px;line-height:1.35;cursor:pointer}.att .tx small{display:block;color:var(--muted);font-size:12.5px}
+.att button{border:0;border-radius:10px;padding:9px 10px;font-weight:700;font-size:13px;background:#dcf5e5;color:#1a7f45;cursor:pointer;white-space:nowrap;flex:none}
+.orc-box{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:12px}
+.orc-box .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14.5px}
+.it-line{display:grid;grid-template-columns:1fr 1fr 36px;gap:6px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);align-items:end}
+.it-line:first-child{border-top:0;padding-top:0}
+.it-line .d{grid-column:1/-1}
+.it-line input{padding:10px;font-size:15px}.it-line .x{width:36px}
+.it-line label.mini{margin:0}
+.desc-line{display:grid;grid-template-columns:96px 1fr;gap:8px;margin-top:12px;align-items:center}
+.seg.mini{margin:0}.seg.mini button{padding:9px 4px}
+.tot{margin-top:10px;border-top:1px solid var(--line)}.tot .row{padding:7px 0}.tot .v{white-space:nowrap}
+.tot .final .k{color:var(--ink);font-weight:700}.tot .final .v{font-size:19px;color:var(--accent)}
+.msg{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.msg .t{font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}.msg .t small{color:var(--accent);font-weight:700}
+.msg .tx{font-size:14px;white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10px;line-height:1.4}
+.msg .acoes a,.msg .acoes button{flex:1;text-align:center;text-decoration:none;font-weight:700;font-size:14px;padding:10px;border-radius:12px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.msg .acoes a.wa{background:#dcf5e5;color:#1a7f45}
+.msg.sug{outline:2px solid var(--accent)}
+.acoes button.msgb{flex:1;border:0;font-weight:700;font-size:14px;padding:10px;border-radius:12px;background:#dcf5e5;color:#1a7f45;cursor:pointer}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpis .stat small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.up{color:var(--ok)!important}.down{color:var(--bad)!important}
+#relGraf svg{display:block;width:100%;height:auto;touch-action:manipulation}
+#relTip{font-size:14px;min-height:22px;margin-top:6px}
+.cli-serv{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.cli-serv:last-child{border-bottom:0}
+.cli-serv .m{font-size:13px;color:var(--muted)}
+.msg-cfg{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}.msg-cfg:last-child{border-bottom:0;margin-bottom:0}
+.msg-cfg .hd{display:flex;justify-content:space-between;align-items:center}.msg-cfg .hd b{font-size:14px}
+.msg-cfg button{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;cursor:pointer;padding:6px}
 details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:10px 0}
 #orcFiltro button{font-size:13.5px;padding:10px 4px;white-space:nowrap}
 @media (max-width:400px){#orcFiltro{display:grid;grid-template-columns:1fr 1fr;gap:3px}}
@@ -238,6 +271,7 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
   <!-- RESUMO -->
   <section class="view active" id="v-resumo">
     <div id="r-avisos"></div>
+    <div id="r-atencao"></div>
     <div class="card hero">
       <div class="lbl">Lucro dos serviços</div>
       <div class="big" id="r-lucro">0 €</div>
@@ -327,6 +361,21 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
     <div id="listaHist"></div>
   </section>
 
+  <!-- CLIENTES -->
+  <section class="view" id="v-clientes">
+    <h2>Clientes</h2>
+    <input id="cliBusca" type="search" placeholder="Procurar por nome ou telefone" style="margin-bottom:12px" autocomplete="off">
+    <div id="listaClientes"></div>
+    <div class="card how">A lista faz-se sozinha a partir dos serviços e orçamentos (pelo telefone ou pelo nome do cliente). Para um cliente aparecer, preenche o <b>Nome do cliente</b> ou o <b>Telefone</b> no serviço.</div>
+  </section>
+
+  <!-- RELATÓRIO -->
+  <section class="view" id="v-relatorio">
+    <h2>Relatório</h2>
+    <div class="seg" id="relAnos"></div>
+    <div id="relCorpo"></div>
+  </section>
+
   <!-- CONFIGURAÇÃO -->
   <section class="view" id="v-config">
     <h2>Pacotes</h2>
@@ -363,6 +412,23 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
       <div id="cfgCarros"></div>
       <button class="btn sm" id="addCarro">+ Adicionar carro</button>
       <div class="hint">A média é o consumo do carro em litros aos 100 km (ex.: 5,5).</div>
+    </div>
+
+    <h2>Orçamentos em PDF</h2>
+    <div class="card">
+      <label style="margin-top:0">Nome no orçamento</label><input id="cfgEmpNome" placeholder="MemoryBox">
+      <div class="two"><div><label>Telefone</label><input id="cfgEmpTel" type="tel" inputmode="tel" placeholder="912 345 678"></div>
+      <div><label>Email</label><input id="cfgEmpEmail" type="email" inputmode="email" autocapitalize="none" placeholder="geral@…"></div></div>
+      <label>Instagram / site</label><input id="cfgEmpInsta" placeholder="@memorybox">
+      <div class="two"><div><label>Sinal para reservar (%)</label><input id="cfgSinal" inputmode="numeric" placeholder="0 = não mostrar"></div>
+      <div><label>Validade (dias)</label><input id="cfgValidade" inputmode="numeric" placeholder="0 = não mostrar"></div></div>
+      <label>Condições (aparecem no fim do PDF)</label><textarea id="cfgCondicoes" rows="4" placeholder="Ex.: Deslocação incluída até 30 km. O restante é pago no dia do evento."></textarea>
+    </div>
+
+    <h2>Mensagens prontas (WhatsApp)</h2>
+    <div class="card">
+      <div class="hint" style="margin:0 0 10px">As palavras entre chavetas são trocadas pelos dados do evento: {nome} {evento} {data} {hora} {local} {valor} {sinal} {falta} {desconto} {empresa}</div>
+      <div id="cfgMsgs"></div>
     </div>
 
     <h2>Sócias</h2>
@@ -474,7 +540,9 @@ function toast(msg, tipo) { const t = $('toast'); t.textContent = msg; t.classNa
 // Mapas gratuitos (os mesmos da LenhaPro): OpenStreetMap (Nominatim) para encontrar a localidade
 // e OSRM para os km de carro. O Google Maps abre-se para ver o caminho.
 const BASE_DEFAULT = 'Casal Comba, Mealhada';
-function normCfg(c) { c.pacotes = c.pacotes || []; c.horaExtra = num(c.horaExtra); c.base = c.base || BASE_DEFAULT; c.carros = c.carros || []; c.precoComb = num(c.precoComb); c.avisoFotos = c.avisoFotos == null ? 200 : num(c.avisoFotos); c.rolos.forEach(r => { if (r.iniciais == null) r.iniciais = 1; }); return c; }
+function normCfg(c) { c.pacotes = c.pacotes || []; c.horaExtra = num(c.horaExtra); c.base = c.base || BASE_DEFAULT; c.carros = c.carros || []; c.precoComb = num(c.precoComb); c.avisoFotos = c.avisoFotos == null ? 200 : num(c.avisoFotos); c.rolos.forEach(r => { if (r.iniciais == null) r.iniciais = 1; });
+  c.empresa = { nome: 'MemoryBox', telefone: '', email: '', insta: '', ...(c.empresa || {}) }; c.sinalPct = c.sinalPct == null ? 30 : num(c.sinalPct); c.validade = c.validade == null ? 15 : num(c.validade);
+  c.condicoes = c.condicoes ?? ''; c.mensagens = c.mensagens || {}; return c; }
 const comPais = t => /portugal/i.test(t) ? t : t + ', Portugal';
 const urlRota = dest => `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${encodeURIComponent(comPais(S.config.base))}&destination=${encodeURIComponent(comPais(dest))}`;
 const geoCache = {};
@@ -562,7 +630,9 @@ function etiqueta(s) {
   return pg >= tot && tot > 0 ? { cls: 'pago', txt: 'Pago' } : pg > 0 ? { cls: 'sinal', txt: 'Sinal pago' } : { cls: 'confirmado', txt: 'Confirmado' };
 }
 const telLimpo = t => { let d = String(t || '').replace(/[^\d+]/g, ''); if (d.startsWith('+')) d = d.slice(1); if (d.startsWith('00')) d = d.slice(2); if (d.length === 9) d = '351' + d; return d; };
-const htmlContacto = tel => telLimpo(tel).length >= 9 ? `<div class="acoes"><a href="tel:+${telLimpo(tel)}" data-link>📞 Ligar</a><a class="wa" href="https://wa.me/${telLimpo(tel)}" target="_blank" rel="noopener" data-link>WhatsApp</a></div>` : '';
+// com id: botão "Mensagem" (mensagens prontas); sem id: link simples para o WhatsApp
+const htmlContacto = (tel, id) => { const t = telLimpo(tel), ok = t.length >= 9; if (!ok && !id) return '';
+  return `<div class="acoes">${ok ? `<a href="tel:+${t}" data-link>📞 Ligar</a>` : ''}${id ? `<button type="button" class="msgb" data-msg="${esc(id)}">💬 Mensagem</button>` : `<a class="wa" href="https://wa.me/${t}" target="_blank" rel="noopener" data-link>WhatsApp</a>`}</div>`; };
 // stock: (rolos no início + rolos comprados) × fotos por rolo − fotos já usadas; os eventos futuros ficam reservados
 function stockRolos() {
   const h = hoje();
@@ -636,6 +706,7 @@ function renderExtrasResumo(C) {
       <div class="d">Usadas ${fotosN(x.usadas)} de ${fotosN(x.total)} (${fmtIn(num(x.rolo.iniciais) + x.comprados)} rolo${num(x.rolo.iniciais) + x.comprados === 1 ? '' : 's'})${x.reservadas ? ` · reservadas ${fotosN(x.reservadas)} para próximos eventos → ficam <b>${fotosN(x.depois)}</b>` : ''}${x.restam > 0 && num(x.rolo.fotos) ? ` · ≈ ${(x.restam / num(x.rolo.fotos)).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} rolos` : ''}</div></div>`; }).join('')
     + '<div class="hint">Para somar rolos ao stock, regista a compra em Compras com o tipo “Rolo”.</div>';
   desenharGrafico(C);
+  renderAtencao(C);
 }
 function dadosMensais(C) {
   const porMes = {};
@@ -646,9 +717,7 @@ function dadosMensais(C) {
   for (let i = 0; i < 12; i++) { const k = `${a}-${String(m).padStart(2, '0')}`; meses.unshift({ k, a, m, ...(porMes[k] || { rec: 0, luc: 0, n: 0 }) }); if (k <= ks[0] && i >= 5) break; if (--m === 0) { m = 12; a--; } }
   return meses;
 }
-function desenharGrafico(C) {
-  const d = dadosMensais(C);
-  if (!d.length) { $('grafico').innerHTML = '<div class="hint" style="margin:0">Ainda sem serviços confirmados.</div>'; $('grafTab').innerHTML = ''; $('grafTip').textContent = ''; return; }
+function graficoBarras(d, idG, idTip) {
   const W = 340, H = 190, top = 10, bot = 24, left = 40, right = 6, ph = H - top - bot;
   const max = Math.max(1, ...d.map(x => Math.max(x.rec, x.luc)));
   const passo = [10, 20, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(p => max / p <= 4) || 20000, topo = Math.ceil(max / passo) * passo;
@@ -661,10 +730,15 @@ function desenharGrafico(C) {
     g += `<g data-i="${i}"><rect x="${left + gw * i}" y="${top}" width="${gw}" height="${ph + bot}" fill="transparent" class="hit"/>
       ${barra(cx - bw - 1, x.rec, '#7b4fa0')}${barra(cx + 1, x.luc, '#e0607e')}
       <text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="10" fill="#7a6d80">${MESES[x.m - 1]}</text></g>`; });
-  $('grafico').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recebido e lucro por mês">${g}<line x1="${left}" x2="${W - right}" y1="${top + ph}" y2="${top + ph}" stroke="#cfc4cc"/><rect id="grafSel" x="0" y="${top}" width="0" height="${ph}" fill="#2b1d33" opacity=".06" pointer-events="none"/></svg>`;
-  const mostrar = i => { const x = d[i]; $('grafSel').setAttribute('x', left + gw * i); $('grafSel').setAttribute('width', gw);
-    $('grafTip').className = ''; $('grafTip').innerHTML = `<b>${MESES_L[x.m - 1]} ${x.a}</b> · ${x.n} serviço${x.n === 1 ? '' : 's'} · Recebido <b>${eur(x.rec)}</b> · Lucro <b>${eur(x.luc)}</b>`; };
-  $('grafico').querySelectorAll('g[data-i]').forEach(el => { el.onclick = () => mostrar(+el.dataset.i); el.onmouseenter = () => mostrar(+el.dataset.i); });
+  $(idG).innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recebido e lucro por mês">${g}<line x1="${left}" x2="${W - right}" y1="${top + ph}" y2="${top + ph}" stroke="#cfc4cc"/><rect id="${idG}Sel" x="0" y="${top}" width="0" height="${ph}" fill="#2b1d33" opacity=".06" pointer-events="none"/></svg>`;
+  const mostrar = i => { const x = d[i]; $(idG + 'Sel').setAttribute('x', left + gw * i); $(idG + 'Sel').setAttribute('width', gw);
+    $(idTip).className = ''; $(idTip).innerHTML = `<b>${MESES_L[x.m - 1]} ${x.a}</b> · ${x.n} serviço${x.n === 1 ? '' : 's'} · Recebido <b>${eur(x.rec)}</b> · Lucro <b>${eur(x.luc)}</b>`; };
+  $(idG).querySelectorAll('g[data-i]').forEach(el => { el.onclick = () => mostrar(+el.dataset.i); el.onmouseenter = () => mostrar(+el.dataset.i); });
+}
+function desenharGrafico(C) {
+  const d = dadosMensais(C);
+  if (!d.length) { $('grafico').innerHTML = '<div class="hint" style="margin:0">Ainda sem serviços confirmados.</div>'; $('grafTab').innerHTML = ''; $('grafTip').textContent = ''; return; }
+  graficoBarras(d, 'grafico', 'grafTip');
   $('grafTab').innerHTML = `<table class="tab"><tr><th>Mês</th><th>Serviços</th><th>Recebido</th><th>Lucro</th></tr>${[...d].reverse().filter(x => x.n).map(x => `<tr><td>${MESES[x.m - 1]} ${x.a}</td><td>${x.n}</td><td>${eur(x.rec)}</td><td>${eur(x.luc)}</td></tr>`).join('')}</table>`;
 }
 
@@ -717,7 +791,7 @@ function render() {
         ${L.desl ? `<span class="chip">⛽ ${eur(L.desl)}</span>` : ''}
         ${L.abateReal ? `<span class="chip warn">Abate ${eur(L.abateReal)}</span>` : ''}
         ${L.conta ? `<span class="chip acc">${esc(P[0])} ${eur(L.p1)} · ${esc(P[1])} ${eur(L.p2)}</span>` : ''}
-      </div>${htmlContacto(s.telefone)}</div>`;
+      </div>${htmlContacto(s.telefone, s.id)}</div>`;
   };
   $('listaServicos').innerHTML = !naLista.length ? '<div class="empty">Ainda não há serviços.<br>Carrega no + para adicionar.</div>'
     : (proximos.length ? `<div class="secao">Próximos (${proximos.length})</div>` + proximos.map(itemServ).join('') : '')
@@ -735,6 +809,8 @@ function render() {
   renderOrcamentos();
   renderHistorico();
   if (vista === 'config' && !cfgSujo) renderConfig();
+  if (vista === 'clientes') renderClientes();
+  if (vista === 'relatorio') renderRelatorio();
 }
 
 // ── PACOTES ──
@@ -759,8 +835,8 @@ function cartaoOrc(s) {
   const f = faseDe(s), et = etiqueta(s), dEnv = diasDesde(s.enviadoEm);
   const ocupado = s.data && f !== 'aceite' && f !== 'recusado' ? S.servicos.filter(x => x.id !== s.id && x.data === s.data && ativo(x)) : [];
   const btn = (attr, txt, cls = '') => `<button class="${cls}" ${attr}="${esc(s.id)}">${txt}</button>`;
-  const botoes = f === 'pedido' ? btn('data-enviar', '📤 Enviado', 'sim') + btn('data-abrir', 'Editar') + btn('data-recusar', '✗ Recusado', 'nao')
-    : f === 'enviado' ? btn('data-aceitar', '✓ Aceite', 'sim') + btn('data-recusar', '✗ Recusado', 'nao') + btn('data-abrir', 'Editar')
+  const botoes = f === 'pedido' ? btn('data-enviar', '📤 Enviado', 'sim') + btn('data-abrir', 'Editar') + btn('data-pdf', '📄 PDF') + btn('data-recusar', '✗ Recusado', 'nao')
+    : f === 'enviado' ? btn('data-aceitar', '✓ Aceite', 'sim') + btn('data-recusar', '✗ Recusado', 'nao') + btn('data-abrir', 'Editar') + btn('data-pdf', '📄 PDF')
     : f === 'aceite' ? (s.data ? btn('data-veragenda', '📅 Ver na agenda') : '') + btn('data-abrir', 'Abrir')
     : btn('data-reabrir', '↺ Reabrir') + btn('data-abrir', 'Abrir');
   return `<div class="ev">
@@ -770,7 +846,7 @@ function cartaoOrc(s) {
     ${f === 'enviado' && dEnv >= 3 ? `<div class="lembrete">⏰ Enviado há ${dEnv} dias — perguntar ao cliente?</div>` : ''}
     ${f === 'pedido' && diasDesde(s.pedidoEm) >= 2 ? `<div class="lembrete">⏰ Pedido há ${diasDesde(s.pedidoEm)} dias — falta enviar</div>` : ''}
     ${ocupado.length ? `<div class="choque">⚠️ Esse dia já está ocupado: ${ocupado.map(x => esc(x.evento || 'evento')).join(', ')}</div>` : ''}
-    <div class="btns">${botoes}</div>${f === 'pedido' || f === 'enviado' ? htmlContacto(s.telefone) : ''}</div>`;
+    <div class="btns">${botoes}</div>${f === 'pedido' || f === 'enviado' ? htmlContacto(s.telefone, s.id) : ''}</div>`;
 }
 function renderOrcamentos() {
   if (!$('listaOrc')) return;
@@ -790,10 +866,11 @@ $('orcFiltro').onclick = e => { const b = e.target.closest('[data-of]'); if (b) 
 // ações dos cartões (Orçamentos e Agenda)
 document.addEventListener('click', async e => {
   if (e.target.closest('[data-link]')) return;
-  const el = e.target.closest('[data-enviar],[data-aceitar],[data-recusar],[data-reabrir],[data-abrir],[data-veragenda]'); if (!el) return;
-  const id = el.dataset.enviar || el.dataset.aceitar || el.dataset.recusar || el.dataset.reabrir || el.dataset.abrir || el.dataset.veragenda;
+  const el = e.target.closest('[data-enviar],[data-aceitar],[data-recusar],[data-reabrir],[data-abrir],[data-veragenda],[data-pdf]'); if (!el) return;
+  const id = el.dataset.enviar || el.dataset.aceitar || el.dataset.recusar || el.dataset.reabrir || el.dataset.abrir || el.dataset.veragenda || el.dataset.pdf;
   const s = S.servicos.find(x => x.id === id); if (!s) return;
   if (el.dataset.abrir) return formServico(s);
+  if (el.dataset.pdf) return abrirPdf(s);
   if (el.dataset.veragenda) { agSel = s.data; agMes = s.data.slice(0, 7); return irPara('agenda'); }
   if (el.dataset.enviar) {
     if (!num(s.recebido) && confirm('Este orçamento ainda não tem valor. Abrir para preencher?')) return formServico(s);
@@ -842,7 +919,7 @@ function cartaoEvento(s, comBotoesOrc) {
     <div class="m">${comBotoesOrc ? `${s.data ? '📅 ' + dataLonga(s.data) : 'Sem data'}${s.hora ? ' · ' + s.hora : ''} · ` : (s.hora ? '🕒 ' + s.hora + (num(s.duracao) ? ` (${fmtIn(num(s.duracao))} h)` : '') + ' · ' : '')}${eur(s.recebido)}${num(s.fotos) ? ' · ' + fotosN(num(s.fotos)) + ' fotos' : ''}${s.localidade ? ' · 📍 ' + esc(s.localidade) : ''}${L.receber ? ' · falta receber ' + eur(L.receber) : ''}</div>
     <div class="btns">${faseDe(s) === 'enviado' ? `<button class="sim" data-aceitar="${esc(s.id)}">✓ Aceite</button><button class="nao" data-recusar="${esc(s.id)}">✗ Recusado</button>` : faseDe(s) === 'pedido' ? `<button class="sim" data-enviar="${esc(s.id)}">📤 Enviado</button>` : ''}
       <button data-abrir="${esc(s.id)}">Abrir</button>${s.data ? `<a href="${esc(linkCalendario(s))}" ${eIOS ? `download="memorybox-${esc(s.data)}.ics"` : 'target="_blank" rel="noopener"'} data-link>📅 No calendário</a>` : ''}</div>
-    ${htmlContacto(s.telefone)}</div>`;
+    ${htmlContacto(s.telefone, s.id)}</div>`;
 }
 function renderAgenda() {
   if (!$('cal')) return;
@@ -874,12 +951,319 @@ $('calAnt').onclick = () => mudarMes(-1); $('calSeg').onclick = () => mudarMes(1
 $('calHoje').onclick = () => { agSel = hoje(); agMes = agSel.slice(0, 7); renderAgenda(); };
 
 
+// ═══════════════════════════════════════════════════════════════
+//  ORÇAMENTO: linhas, desconto e PDF
+// ═══════════════════════════════════════════════════════════════
+function calcOrc(s) {
+  const itens = (s.itens || []).filter(it => String(it.d || '').trim() || num(it.p));
+  const subtotal = r2(itens.reduce((a, it) => a + (it.q === '' || it.q == null ? 1 : num(it.q)) * num(it.p), 0));
+  const d = s.desc || {}, bruto = d.modo === '%' ? subtotal * num(d.v) / 100 : num(d.v);
+  const desconto = r2(Math.max(0, Math.min(bruto, subtotal)));
+  return { itens, temItens: itens.length > 0, subtotal, desconto, total: r2(subtotal - desconto), motivo: d.motivo || '' };
+}
+const addDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const semEmoji = t => String(t ?? '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}️‍]/gu, '').replace(/\s{2,}/g, ' ').trim();
+let jsPdfPromessa = null, logoPdf = null;
+function prepararPdf() {
+  jsPdfPromessa = jsPdfPromessa || new Promise((ok, ko) => {
+    if (window.jspdf) return ok();
+    const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
+    sc.onload = () => ok(); sc.onerror = () => { jsPdfPromessa = null; sc.remove(); ko(new Error('jspdf')); }; document.head.appendChild(sc);
+  });
+  const logo = logoPdf ? Promise.resolve() : fetch('icons/icon-192.png').then(r => r.blob()).then(b => new Promise(r => { const fr = new FileReader(); fr.onload = () => { logoPdf = fr.result; r(); }; fr.readAsDataURL(b); })).catch(() => {});
+  return Promise.all([jsPdfPromessa, logo]);
+}
+const nomeFicheiro = t => semEmoji(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'evento';
+const numOrc = s => `${new Date(s.criado || Date.now()).getFullYear()}/${String(s.id || '').slice(-4).toUpperCase()}`;
+function criarPdf(s) {
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const E = S.config.empresa || {}, o = calcOrc(s), W = 210, M = 18, D = W - M;
+  const ROXO = [43, 29, 51], ROSA = [224, 96, 126], CINZA = [122, 109, 128], LINHA = [232, 224, 230];
+  const txt = (t, x, y, op) => doc.text(semEmoji(t), x, y, op);
+  // cabeçalho
+  doc.setFillColor(...ROXO); doc.rect(0, 0, W, 40, 'F');
+  if (logoPdf) try { doc.addImage(logoPdf, 'PNG', M, 9, 22, 22); } catch {}
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(21); txt(E.nome || 'MemoryBox', M + 28, 20);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(240, 200, 212); txt('ORÇAMENTO', M + 28, 27);
+  doc.setTextColor(255, 255, 255); doc.setFontSize(9.5);
+  [E.telefone, E.email, E.insta].filter(Boolean).forEach((t, i) => txt(t, D, 15 + i * 5.5, { align: 'right' }));
+  // número e datas
+  let y = 52; const emit = hoje();
+  doc.setTextColor(...ROXO); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); txt('Orçamento n.º ' + numOrc(s), M, y);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
+  txt('Data: ' + dataPT(emit), D, y - 4, { align: 'right' });
+  if (num(S.config.validade)) txt('Válido até: ' + dataPT(addDias(emit, num(S.config.validade))), D, y + 1, { align: 'right' });
+  // cliente e evento
+  y += 10; const col2 = M + 92;
+  const bloco = (x, titulo, linhas) => { doc.setFontSize(8.5); doc.setTextColor(...ROSA); doc.setFont('helvetica', 'bold'); txt(titulo.toUpperCase(), x, y);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...ROXO); doc.setFontSize(10.5); let yy = y + 6;
+    linhas.filter(Boolean).forEach(l => { doc.splitTextToSize(semEmoji(l), 84).forEach(p => { doc.text(p, x, yy); yy += 5; }); }); return yy; };
+  const quando = s.data ? dataLonga(s.data) + (s.hora ? ', às ' + s.hora : '') : 'Data a combinar';
+  const y1 = bloco(M, 'Cliente', [s.cliente || s.evento || 'Cliente', s.telefone, s.email]);
+  const y2 = bloco(col2, 'Evento', [s.evento, quando, num(s.duracao) ? 'Duração: ' + fmtH(s.duracao) : '', s.localidade ? 'Local: ' + s.localidade : '']);
+  y = Math.max(y1, y2) + 6;
+  // tabela
+  const linhas = o.temItens ? o.itens : [{ d: s.pacoteNome ? 'Pacote ' + s.pacoteNome : (s.evento || 'Serviço'), q: 1, p: num(s.recebido) }];
+  const cQ = 128, cP = 158;
+  const cab = () => { doc.setFillColor(246, 242, 238); doc.rect(M, y - 5, D - M, 8, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...CINZA);
+    txt('Descrição', M + 2, y); txt('Qtd', cQ, y, { align: 'right' }); txt('Preço', cP, y, { align: 'right' }); txt('Total', D - 2, y, { align: 'right' }); y += 8; };
+  cab();
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+  for (const it of linhas) {
+    const q = it.q === '' || it.q == null ? 1 : num(it.q), partes = doc.splitTextToSize(semEmoji(it.d || '—'), cQ - M - 14);
+    if (y + partes.length * 5 > 262) { doc.addPage(); y = 22; cab(); doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); }
+    doc.setTextColor(...ROXO); partes.forEach((p, i) => doc.text(p, M + 2, y + i * 5));
+    txt(fmtIn(q) || '1', cQ, y, { align: 'right' }); txt(eur(it.p), cP, y, { align: 'right' }); txt(eur(q * num(it.p)), D - 2, y, { align: 'right' });
+    y += partes.length * 5 + 2; doc.setDrawColor(...LINHA); doc.line(M, y - 3, D, y - 3); y += 3;
+  }
+  // totais
+  if (y > 240) { doc.addPage(); y = 22; }
+  const total = o.temItens ? o.total : num(s.recebido), xl = 120;
+  const linhaTot = (k, v, cor) => { doc.setTextColor(...(cor || CINZA)); txt(k, xl, y); txt(v, D - 2, y, { align: 'right' }); y += 6; };
+  doc.setFontSize(10.5);
+  if (o.temItens && o.desconto) {
+    linhaTot('Preço normal', eur(o.subtotal));
+    linhaTot('Desconto' + (s.desc?.modo === '%' ? ` (${fmtIn(num(s.desc.v))}%)` : ''), '- ' + eur(o.desconto), [47, 143, 107]);
+    if (o.motivo) { doc.setFontSize(9); doc.setTextColor(47, 143, 107); doc.splitTextToSize(semEmoji(o.motivo), D - xl).forEach(p => { doc.text(p, xl, y - 1.5); y += 4.5; }); doc.setFontSize(10.5); }
+  }
+  y += 2; doc.setFillColor(...ROXO); doc.roundedRect(xl - 4, y - 6, D - xl + 4, 12, 2, 2, 'F');
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); txt('Total', xl, y + 1.8); txt(eur(total), D - 2, y + 1.8, { align: 'right' });
+  y += 14; doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+  if (o.temItens && o.desconto) { doc.setTextColor(...ROSA); txt(`Poupa ${eur(o.desconto)} em relação ao preço normal.`, D - 2, y, { align: 'right' }); y += 7; }
+  if (num(S.config.sinalPct) && total) { doc.setTextColor(...ROXO); txt(`Sinal para reservar a data (${fmtIn(num(S.config.sinalPct))}%): ${eur(r2(total * num(S.config.sinalPct) / 100))}`, D - 2, y, { align: 'right' }); y += 7; }
+  // condições
+  const cond = String(S.config.condicoes || '').trim();
+  if (cond) {
+    y += 4; if (y > 250) { doc.addPage(); y = 22; }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...ROSA); txt('CONDIÇÕES', M, y); y += 5;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
+    for (const p of doc.splitTextToSize(semEmoji(cond).replace(/\s*\n\s*/g, '\n'), D - M)) { if (y > 280) { doc.addPage(); y = 22; } doc.text(p, M, y); y += 4.6; }
+  }
+  // rodapé
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(...LINHA); doc.line(M, 284, D, 284); doc.setFontSize(8.5); doc.setTextColor(...CINZA);
+    txt(`Obrigada pela preferência! · ${[E.nome || 'MemoryBox', E.telefone, E.email].filter(Boolean).join(' · ')}`, W / 2, 289, { align: 'center' }); }
+  const nome = `Orcamento-${nomeFicheiro(s.cliente || s.evento)}${s.data ? '-' + s.data : ''}.pdf`;
+  return new File([doc.output('blob')], nome, { type: 'application/pdf' });
+}
+function abrirPdf(s0) {
+  const s = S.servicos.find(x => x.id === s0.id) || s0, o = calcOrc(s), total = o.temItens ? o.total : num(s.recebido);
+  abrirFolha(`<h3>📄 Orçamento em PDF</h3>
+    <div class="preview">
+      <div class="row"><span class="k">Cliente</span><span class="v">${esc(s.cliente || s.evento || '—')}</span></div>
+      <div class="row"><span class="k">Evento</span><span class="v">${esc(s.evento || '—')}${s.data ? '<br><small style="font-weight:400;color:var(--muted)">' + esc(dataLonga(s.data)) + '</small>' : ''}</span></div>
+      ${o.temItens ? `<div class="row"><span class="k">Linhas</span><span class="v">${o.itens.length}</span></div>` : ''}
+      ${o.desconto ? `<div class="row"><span class="k">Preço normal</span><span class="v">${eur(o.subtotal)}</span></div><div class="row"><span class="k">Desconto${o.motivo ? ' · ' + esc(o.motivo) : ''}</span><span class="v" style="color:var(--ok)">− ${eur(o.desconto)}</span></div>` : ''}
+      <div class="row"><span class="k"><b>Total</b></span><span class="v" style="font-size:18px;color:var(--accent)">${eur(total)}</span></div>
+    </div>
+    ${!o.temItens ? '<div class="hint">Dica: em “Editar”, no Detalhe do preço, podes pôr várias linhas e um desconto — aparecem no PDF.</div>' : ''}
+    ${!S.config.empresa?.telefone ? '<div class="hint">Os teus contactos e as condições do PDF ficam em Mais → Ajustes → Orçamentos em PDF.</div>' : ''}
+    <div class="hint" id="pdfEstado">⏳ A preparar o PDF…</div>
+    <div class="actions"><button class="btn" id="pdfVer" disabled>Ver / guardar</button><button class="btn pri" id="pdfPart" disabled>Enviar…</button></div>`);
+  prepararPdf().then(() => { $('pdfVer').disabled = $('pdfPart').disabled = false; $('pdfEstado').textContent = navigator.canShare ? 'Pronto. “Enviar” abre a partilha (WhatsApp, email…).' : 'Pronto.'; })
+    .catch(() => { $('pdfEstado').innerHTML = '<span style="color:var(--bad)">Sem ligação à internet — não consegui preparar o PDF. Tenta outra vez com rede.</span>'; });
+  const depois = async () => {
+    const atual = S.servicos.find(x => x.id === s.id);
+    if (atual && faseDe(atual) === 'pedido' && confirm('Marcar este orçamento como enviado?')) { await guardar('servicos', { ...atual, estado: 'orcamento', orcFase: 'enviado', enviadoEm: hoje() }); toast('Marcado como enviado 📤'); }
+  };
+  $('pdfPart').onclick = async () => {
+    let f; try { f = criarPdf(s); } catch (e) { console.error(e); return toast('Erro ao criar o PDF', 'erro'); }
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: f.name }); } catch (e) { if (e.name === 'AbortError') return; descarregar(f.name, f, 'application/pdf'); }
+    } else descarregar(f.name, f, 'application/pdf');
+    depois();
+  };
+  $('pdfVer').onclick = () => {
+    let f; try { f = criarPdf(s); } catch (e) { console.error(e); return toast('Erro ao criar o PDF', 'erro'); }
+    const url = URL.createObjectURL(f), w = window.open(url, '_blank'); if (!w) descarregar(f.name, f, 'application/pdf');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MENSAGENS PRONTAS (WhatsApp)
+// ═══════════════════════════════════════════════════════════════
+const MSG_DEF = [
+  ['orc', 'Enviar orçamento', 'Olá {nome}! 😊 Obrigada pelo contacto. Para {evento} ({data}) o valor fica em {valor}.{desconto} Para reservar a data pedimos um sinal de {sinal}. Qualquer dúvida, diga!'],
+  ['seg', 'Seguimento do orçamento', 'Olá {nome}! Conseguiu ver o orçamento da {empresa} para {data}? Ainda temos a data livre, mas não a conseguimos guardar por muito tempo 😊'],
+  ['conf', 'Confirmação da reserva', 'Olá {nome}! Está confirmado: a {empresa} vai estar em {evento}, {data}{hora}{local}. Muito obrigada pela confiança! 📸'],
+  ['sinal', 'Pedir o sinal', 'Olá {nome}! Para garantir a data ({data}) falta só o sinal de {sinal}. Obrigada! 😊'],
+  ['lembrete', 'Lembrete do evento', 'Olá {nome}! Está quase: {evento} é {data}{hora}{local}. Chegamos com antecedência para montar tudo. Até lá! 📸'],
+  ['falta', 'Falta pagar', 'Olá {nome}! Só um lembrete: do serviço de {evento} fica a faltar {falta}. Muito obrigada! 😊'],
+  ['obrigada', 'Agradecimento', 'Olá {nome}! Muito obrigada por terem escolhido a {empresa} para {evento} 💕 Se gostaram, uma avaliação ou partilha ajuda-nos imenso!']
+];
+const modeloMsg = id => { const d = MSG_DEF.find(x => x[0] === id); return (S.config.mensagens || {})[id] ?? (d ? d[2] : ''); };
+function textoMsg(tpl, s) {
+  const o = calcOrc(s), total = o.temItens ? o.total : num(s.recebido), pct = num(S.config.sinalPct);
+  const nome = String(s.cliente || '').trim().split(/\s+/)[0] || '';
+  const v = { nome, evento: s.evento || 'o evento', data: s.data ? dataLonga(s.data) : 'a data combinada', hora: s.hora ? ' às ' + s.hora : '', local: s.localidade ? ' em ' + s.localidade : '',
+    valor: eur(total), sinal: eur(pct ? r2(total * pct / 100) : pagoDe(s) || 0), falta: eur(Math.max(0, r2(num(s.recebido) - pagoDe(s)))),
+    desconto: o.desconto ? ` (já com ${eur(o.desconto)} de desconto${o.motivo ? ' — ' + o.motivo : ''} 🎁)` : '', empresa: S.config.empresa?.nome || 'MemoryBox' };
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m).replace(/ +([!?.,])/g, '$1').replace(/ {2,}/g, ' ').trim();
+}
+function msgSugerida(s) {
+  const f = faseDe(s), h = hoje();
+  if (f === 'pedido') return 'orc';
+  if (f === 'enviado') return diasDesde(s.enviadoEm) >= 3 ? 'seg' : 'orc';
+  if (!ativo(s)) return 'orc';
+  const falta = r2(num(s.recebido) - pagoDe(s));
+  if (s.data && s.data < h) return falta > 0 ? 'falta' : 'obrigada';
+  if (s.data && s.data <= addDias(h, 3)) return 'lembrete';
+  return pagoDe(s) <= 0 && num(s.recebido) ? 'sinal' : 'conf';
+}
+function abrirMensagens(s, sug) {
+  sug = sug || msgSugerida(s); const tel = telLimpo(s.telefone), temTel = tel.length >= 9;
+  const ordem = [...MSG_DEF].sort((a, b) => (b[0] === sug) - (a[0] === sug));
+  abrirFolha(`<h3>💬 Mensagem para ${esc(s.cliente || s.evento || 'o cliente')}</h3>
+    ${temTel ? '' : '<div class="aviso">Este serviço não tem telefone — o WhatsApp vai pedir-te para escolher o contacto.</div>'}
+    ${ordem.map(([id, nome]) => { const t = textoMsg(modeloMsg(id), s);
+      return `<div class="msg${id === sug ? ' sug' : ''}"><div class="t"><span>${esc(nome)}</span>${id === sug ? '<small>sugerida</small>' : ''}</div><div class="tx">${esc(t)}</div>
+      <div class="acoes"><button type="button" data-copiar="${id}">Copiar</button><a class="wa" href="https://wa.me/${temTel ? tel : ''}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div></div>`; }).join('')}
+    <div class="hint" style="margin-bottom:16px">Podes mudar estes textos em Mais → Ajustes → Mensagens prontas.</div>`);
+  $('sheetBody').querySelectorAll('[data-copiar]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(textoMsg(modeloMsg(b.dataset.copiar), s)); toast('Copiada ✓'); } catch { toast('Não consegui copiar', 'erro'); } });
+}
+// botões "Mensagem" (em qualquer sítio da app): data-msg="idDoServico" ou "idDoServico:modelo"
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-msg]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const [id, tpl] = b.dataset.msg.split(':'), s = S.servicos.find(x => x.id === id); if (s) abrirMensagens(s, tpl);
+}, true);
+
+// ═══════════════════════════════════════════════════════════════
+//  CLIENTES (a partir dos serviços, pelo telefone ou pelo nome)
+// ═══════════════════════════════════════════════════════════════
+function listaClientes() {
+  const m = new Map();
+  const ord = [...S.servicos].sort((a, b) => (a.data || a.pedidoEm || '').localeCompare(b.data || b.pedidoEm || '') || (a.criado || 0) - (b.criado || 0));
+  for (const s of ord) {
+    const t = telLimpo(s.telefone), nome = String(s.cliente || '').trim();
+    const k = t.length >= 9 ? 't' + t : nome ? 'n' + nome.toLowerCase() : null; if (!k) continue;
+    const c = m.get(k) || { k, nome: '', tel: '', email: '', servs: [] };
+    if (nome) c.nome = nome; if (s.telefone) c.tel = s.telefone; if (s.email) c.email = s.email; c.servs.push(s); m.set(k, c);
+  }
+  const C = calcular();
+  return [...m.values()].map(c => { const conf = c.servs.filter(ativo);
+    return { ...c, nome: c.nome || c.servs[c.servs.length - 1].evento || c.tel, n: conf.length, total: conf.reduce((a, s) => a + num(s.recebido), 0),
+      receber: conf.reduce((a, s) => a + (C.linhas[s.id]?.receber || 0), 0), orc: c.servs.filter(s => estadoDe(s) === 'orcamento').length,
+      ultimo: c.servs.map(s => s.data || '').sort().pop() || '' }; });
+}
+function renderClientes() {
+  if (!$('listaClientes')) return;
+  const q = $('cliBusca').value.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  const lista = listaClientes().filter(c => !q || c.nome.toLowerCase().includes(q) || (qd.length >= 3 && telLimpo(c.tel).includes(qd)))
+    .sort((a, b) => b.ultimo.localeCompare(a.ultimo) || a.nome.localeCompare(b.nome));
+  $('listaClientes').innerHTML = lista.length ? lista.map(c => `<div class="item" role="button" tabindex="0" data-cli="${esc(c.k)}">
+      <div class="top"><span class="t">${esc(c.nome)}</span><span class="amt">${eur(c.total)}</span></div>
+      <div class="m">${c.n} evento${c.n === 1 ? '' : 's'}${c.ultimo ? ' · último ' + dataPT(c.ultimo) : ''}${c.tel ? ' · ' + esc(c.tel) : ''}</div>
+      ${c.receber || c.orc ? `<div class="chips">${c.receber ? `<span class="chip warn">Falta receber ${eur(c.receber)}</span>` : ''}${c.orc ? `<span class="chip">${c.orc} orçamento${c.orc > 1 ? 's' : ''} em aberto</span>` : ''}</div>` : ''}
+      ${htmlContacto(c.tel)}</div>`).join('')
+    : `<div class="empty">${q ? 'Nenhum cliente encontrado.' : 'Ainda não há clientes.<br>Preenche o nome ou o telefone do cliente nos serviços.'}</div>`;
+}
+$('cliBusca').oninput = renderClientes;
+$('listaClientes').onclick = e => { if (e.target.closest('[data-link]')) return; const b = e.target.closest('[data-cli]'); if (b) abrirCliente(b.dataset.cli); };
+function abrirCliente(k) {
+  const c = listaClientes().find(x => x.k === k); if (!c) return;
+  const servs = [...c.servs].sort((a, b) => (b.data || b.pedidoEm || '').localeCompare(a.data || a.pedidoEm || ''));
+  abrirFolha(`<h3>${esc(c.nome)}</h3>
+    ${htmlContacto(c.tel)}
+    <div class="preview">
+      ${c.tel ? `<div class="row"><span class="k">Telefone</span><span class="v">${esc(c.tel)}</span></div>` : ''}
+      ${c.email ? `<div class="row"><span class="k">Email</span><span class="v"><a href="mailto:${esc(c.email)}" style="color:var(--accent)">${esc(c.email)}</a></span></div>` : ''}
+      <div class="row"><span class="k">Eventos confirmados</span><span class="v">${c.n}</span></div>
+      <div class="row"><span class="k">Total faturado</span><span class="v">${eur(c.total)}</span></div>
+      ${c.receber ? `<div class="row"><span class="k">Falta receber</span><span class="v" style="color:var(--warn)">${eur(c.receber)}</span></div>` : ''}
+    </div>
+    <h2>Serviços e orçamentos</h2>
+    <div class="card" style="padding:4px 14px">${servs.map(s => { const et = etiqueta(s);
+      return `<div class="cli-serv" data-abrircli="${esc(s.id)}"><div><b>${esc(s.evento || 'Sem nome')}</b><div class="m">${s.data ? dataPT(s.data) : 'sem data'}${s.pacoteNome ? ' · ' + esc(s.pacoteNome) : ''}</div></div>
+        <div style="text-align:right"><b>${eur(s.recebido)}</b><div style="margin-top:3px"><span class="estado ${et.cls}">${et.txt}</span></div></div></div>`; }).join('')}</div>
+    <div class="actions"><button class="btn" id="cliNovoServ">+ Serviço</button><button class="btn pri" id="cliNovoOrc">+ Orçamento</button></div>`);
+  $('sheetBody').querySelectorAll('[data-abrircli]').forEach(el => el.onclick = () => formServico(S.servicos.find(s => s.id === el.dataset.abrircli)));
+  const base = { cliente: c.nome, telefone: c.tel, email: c.email };
+  $('cliNovoOrc').onclick = () => formServico({ ...base, data: '', estado: 'orcamento', orcFase: 'pedido', pago: 0, pedidoEm: hoje() });
+  $('cliNovoServ').onclick = () => formServico({ ...base });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RELATÓRIO POR ANO
+// ═══════════════════════════════════════════════════════════════
+let relAno = null;
+function renderRelatorio() {
+  if (!$('relCorpo')) return;
+  const C = calcular(), anoAtual = +hoje().slice(0, 4);
+  const anos = [...new Set([anoAtual, ...S.servicos.filter(s => s.data && ativo(s)).map(s => +s.data.slice(0, 4))])].sort((a, b) => b - a);
+  if (!relAno || !anos.includes(relAno)) relAno = anoAtual;
+  $('relAnos').innerHTML = anos.slice(0, 5).map(a => `<button data-ano="${a}" class="${a === relAno ? 'on' : ''}">${a}</button>`).join('');
+  const doAno = a => C.ordem.filter(s => C.linhas[s.id].conta && (s.data || '').startsWith(a + '-'));
+  const somar = l => l.reduce((t, s) => ({ n: t.n + 1, rec: t.rec + num(s.recebido), luc: t.luc + C.linhas[s.id].lucro, desc: t.desc + num(s.descontoValor), fotos: t.fotos + num(s.fotos) }), { n: 0, rec: 0, luc: 0, desc: 0, fotos: 0 });
+  const lista = doAno(relAno), A = somar(lista), B = somar(doAno(relAno - 1));
+  const meses = Array.from({ length: 12 }, (_, i) => ({ a: relAno, m: i + 1, k: `${relAno}-${String(i + 1).padStart(2, '0')}`, rec: 0, luc: 0, n: 0 }));
+  for (const s of lista) { const x = meses[+s.data.slice(5, 7) - 1]; x.rec += num(s.recebido); x.luc += C.linhas[s.id].lucro; x.n++; }
+  const resp = S.servicos.filter(s => (s.respostaEm || '').startsWith(relAno + '-')), aceites = resp.filter(s => s.orcFase === 'aceite').length, recus = resp.filter(s => s.orcFase === 'recusado').length;
+  const melhor = [...meses].sort((a, b) => b.rec - a.rec)[0];
+  const comp = (a, b) => b > 0 ? `<small class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round((a - b) / b * 100))}% vs ${relAno - 1}</small>` : `<small>&nbsp;</small>`;
+  const pac = {}; for (const s of lista) { const k = s.pacoteNome || 'Sem pacote'; pac[k] = pac[k] || { n: 0, rec: 0 }; pac[k].n++; pac[k].rec += num(s.recebido); }
+  const futuros = lista.filter(s => s.data > hoje()).length;
+  $('relCorpo').innerHTML = !A.n ? `<div class="empty">Sem serviços confirmados em ${relAno}.</div>` : `
+    <div class="kpis">
+      <div class="stat"><div class="lbl">Faturado</div><div class="val">${eur(A.rec)}</div>${comp(A.rec, B.rec)}</div>
+      <div class="stat"><div class="lbl">Lucro</div><div class="val">${eur(A.luc)}</div>${comp(A.luc, B.luc)}</div>
+      <div class="stat"><div class="lbl">Eventos</div><div class="val">${A.n}</div>${comp(A.n, B.n)}</div>
+      <div class="stat"><div class="lbl">Média por evento</div><div class="val">${eur(A.rec / A.n)}</div><small>lucro ${eur(A.luc / A.n)}</small></div>
+      <div class="stat"><div class="lbl">Margem</div><div class="val">${pct(A.rec ? A.luc / A.rec : 0)}</div><small>${fotosN(A.fotos)} fotos</small></div>
+      <div class="stat"><div class="lbl">Orçamentos aceites</div><div class="val">${aceites + recus ? pct(aceites / (aceites + recus)) : '—'}</div><small>${aceites} aceites · ${recus} recusados</small></div>
+      <div class="stat"><div class="lbl">Descontos dados</div><div class="val">${eur(A.desc)}</div><small>&nbsp;</small></div>
+      <div class="stat"><div class="lbl">Melhor mês</div><div class="val" style="text-transform:capitalize">${melhor.rec ? MESES_L[melhor.m - 1] : '—'}</div><small>${melhor.rec ? eur(melhor.rec) : '&nbsp;'}</small></div>
+    </div>
+    ${futuros ? `<div class="hint" style="margin:-4px 4px 12px">Inclui ${futuros} evento${futuros > 1 ? 's' : ''} confirmado${futuros > 1 ? 's' : ''} que ainda ${futuros > 1 ? 'vão' : 'vai'} acontecer.</div>` : ''}
+    <div class="card"><div class="leg"><span><i style="background:#7b4fa0"></i>Faturado</span><span><i style="background:#e0607e"></i>Lucro</span></div>
+      <div id="relGraf"></div><div id="relTip" class="hint">Toca num mês para ver os valores.</div></div>
+    <h2>Mês a mês</h2>
+    <div class="card"><table class="tab"><tr><th>Mês</th><th>Eventos</th><th>Faturado</th><th>Lucro</th><th>Média</th></tr>
+      ${meses.filter(x => x.n).map(x => `<tr><td style="text-transform:capitalize">${MESES[x.m - 1]}</td><td>${x.n}</td><td>${eur(x.rec)}</td><td>${eur(x.luc)}</td><td>${eur(x.rec / x.n)}</td></tr>`).join('')}
+      <tr><th>Total</th><th>${A.n}</th><th>${eur(A.rec)}</th><th>${eur(A.luc)}</th><th>${eur(A.rec / A.n)}</th></tr></table></div>
+    <h2>Pacotes</h2>
+    <div class="card">${Object.entries(pac).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<div class="row"><span class="k">📦 ${esc(k)}</span><span class="v">${v.n} × · ${eur(v.rec)}</span></div>`).join('')}</div>`;
+  if (A.n) graficoBarras(meses, 'relGraf', 'relTip');
+}
+$('relAnos').onclick = e => { const b = e.target.closest('[data-ano]'); if (b) { relAno = +b.dataset.ano; renderRelatorio(); } };
+
+// ═══════════════════════════════════════════════════════════════
+//  RESUMO: "Precisa de atenção"
+// ═══════════════════════════════════════════════════════════════
+function renderAtencao(C) {
+  const h = hoje(), amanha = addDias(h, 1), em7 = addDias(h, 7), out = [];
+  const linha = (ic, titulo, sub, serv, msg, txtBtn) => out.push(`<div class="att"><span class="ic">${ic}</span><div class="tx" ${serv ? `data-serv="${esc(serv)}"` : ''}>${titulo}${sub ? `<small>${sub}</small>` : ''}</div>${msg ? `<button type="button" data-msg="${esc(msg)}">💬 ${txtBtn}</button>` : ''}</div>`);
+  const nome = s => esc(s.cliente || s.evento || 'Sem nome');
+  // hoje e amanhã
+  for (const s of C.ordem.filter(s => ativo(s) && (s.data === h || s.data === amanha)))
+    linha('📸', `<b>${s.data === h ? 'Hoje' : 'Amanhã'}:</b> ${esc(s.evento || 'evento')}`, [s.hora && 'às ' + s.hora, s.localidade && '📍 ' + esc(s.localidade)].filter(Boolean).join(' · '), s.id, s.id + ':lembrete', 'Lembrete');
+  // eventos passados com dinheiro por receber
+  for (const s of C.ordem.filter(s => ativo(s) && s.data && s.data < h && C.linhas[s.id].receber > 0))
+    linha('💶', `Falta receber <b>${eur(C.linhas[s.id].receber)}</b> — ${nome(s)}`, `Evento de ${dataPT(s.data)}`, s.id, s.id + ':falta', 'Cobrar');
+  // próximos 7 dias sem sinal
+  for (const s of C.ordem.filter(s => ativo(s) && s.data > amanha && s.data <= em7 && num(s.recebido) && pagoDe(s) <= 0))
+    linha('⏳', `Sem sinal: ${nome(s)}`, `Evento ${dataLonga(s.data)}`, s.id, s.id + ':sinal', 'Pedir');
+  // orçamentos enviados há 7 dias ou mais
+  for (const s of S.servicos.filter(s => faseDe(s) === 'enviado' && diasDesde(s.enviadoEm) >= 7))
+    linha('📨', `Sem resposta: ${nome(s)}`, `Orçamento enviado há ${diasDesde(s.enviadoEm)} dias${s.data ? ' · evento ' + dataPT(s.data) : ''}`, s.id, s.id + ':seg', 'Perguntar');
+  // pedidos por enviar
+  const pedidos = S.servicos.filter(s => faseDe(s) === 'pedido' && diasDesde(s.pedidoEm) >= 2);
+  if (pedidos.length) out.push(`<div class="att"><span class="ic">📝</span><div class="tx" data-irorc="pedido"><b>${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} de orçamento</b> por enviar<small>Há 2 dias ou mais — toca para ver</small></div></div>`);
+  $('r-atencao').innerHTML = out.length ? `<h2 style="margin-top:4px">Precisa de atenção</h2><div class="card" style="padding:4px 14px">${out.join('')}</div>` : '';
+}
+$('r-atencao').onclick = e => {
+  const o = e.target.closest('[data-irorc]'); if (o) { orcFiltro = o.dataset.irorc; return irPara('orcamentos'); }
+  const b = e.target.closest('[data-serv]'); if (b) formServico(S.servicos.find(s => s.id === b.dataset.serv));
+};
+
 // ── NAVEGAÇÃO ──
 let vista = 'resumo';
-const EM_MAIS = ['compras', 'historico', 'config'];
+const EM_MAIS = ['compras', 'historico', 'config', 'clientes', 'relatorio'];
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => b.dataset.v === 'mais' ? abrirMais() : irPara(b.dataset.v));
 function abrirMais() {
-  abrirFolha(`<h3>Mais</h3><div class="mais-grid"><button data-ir="compras"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 016 0"/></svg><span>Compras<small>Rolos e outras despesas</small></span></button><button data-ir="historico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico<small>Todos os movimentos e quem os fez</small></span></button><button data-ir="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Ajustes<small>Rolos, carros, combustível, sócias, cópias</small></span></button></div>`);
+  abrirFolha(`<h3>Mais</h3><div class="mais-grid"><button data-ir="relatorio"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Relatório<small>Faturado, lucro e eventos por mês e por ano</small></span></button><button data-ir="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Clientes<small>Contactos e histórico de cada cliente</small></span></button><button data-ir="compras"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 016 0"/></svg><span>Compras<small>Rolos e outras despesas</small></span></button><button data-ir="historico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico<small>Todos os movimentos e quem os fez</small></span></button><button data-ir="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Ajustes<small>Rolos, carros, combustível, sócias, cópias</small></span></button></div>`);
   $('sheetBody').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { fecharFolha(); irPara(b.dataset.ir); });
 }
 function irPara(v) {
@@ -890,6 +1274,8 @@ function irPara(v) {
   if (v === 'agenda') renderAgenda();
   if (v === 'orcamentos') renderOrcamentos();
   if (v === 'config') { cfgSujo = false; renderConfig(); }
+  if (v === 'clientes') renderClientes();
+  if (v === 'relatorio') renderRelatorio();
   window.scrollTo(0, 0);
 }
 $('fab').onclick = () => vista === 'servicos' ? formServico()
@@ -921,11 +1307,23 @@ function formServico(s) {
     <div class="two" style="gap:8px"><div><label>Hora</label><input type="time" id="fHora" value="${esc(s.hora || '')}"></div>
     <div><label>Horas</label><input id="fDur" inputmode="decimal" value="${esc(fmtIn(s.duracao || ''))}" placeholder="4"></div></div></div>
     <div id="fChoque"></div>
-    <label>Evento / Cliente</label><input id="fEvento" value="${esc(s.evento)}" placeholder="Ex.: Casamento Ana & Rui">
-    <label>Telefone do cliente</label><input id="fTel" type="tel" inputmode="tel" value="${esc(s.telefone)}" placeholder="Ex.: 912 345 678" autocomplete="off">
+    <label>Evento</label><input id="fEvento" value="${esc(s.evento)}" placeholder="Ex.: Casamento Ana & Rui">
+    <label>Nome do cliente</label><input id="fCliente" list="dlClientes" value="${esc(s.cliente || '')}" placeholder="Ex.: Ana Silva" autocomplete="off">
+    <datalist id="dlClientes">${listaClientes().map(c => `<option value="${esc(c.nome)}">${esc(c.tel || '')}</option>`).join('')}</datalist>
+    <div class="two"><div><label>Telefone do cliente</label><input id="fTel" type="tel" inputmode="tel" value="${esc(s.telefone)}" placeholder="Ex.: 912 345 678" autocomplete="off"></div>
+    <div><label>Email (opcional)</label><input id="fEmail" type="email" inputmode="email" autocapitalize="none" value="${esc(s.email || '')}" autocomplete="off"></div></div>
     <div id="fTelAcoes"></div>
     <label>Pacote</label>${htmlPacotes('fPacote', s.pacoteId)}
     <div class="hint" id="fPacoteHint"></div>
+    <div class="orc-box"><div class="hd"><b>🧾 Detalhe do preço</b><span class="hint" style="margin:0">aparece no PDF</span></div>
+      <div id="fItens"></div>
+      <button class="btn sm" type="button" id="fAddItem" style="margin-top:8px">+ Linha</button>
+      <div class="desc-line"><div class="seg mini" id="fDescModo"><button type="button" data-m="€">€</button><button type="button" data-m="%">%</button></div><input id="fDescV" inputmode="decimal" placeholder="Desconto (opcional)"></div>
+      <input id="fDescMotivo" placeholder="Motivo do desconto (ex.: Promoção de lançamento)" style="margin-top:8px">
+      <div class="kmline" style="margin-top:8px"><input id="fQuero" inputmode="decimal" placeholder="Quero cobrar… (€)"><button class="btn sm dark" type="button" id="fQueroBtn">Aplicar</button></div>
+      <div class="hint">Escreve o preço final que queres cobrar e a app põe a diferença como desconto.</div>
+      <div class="tot" id="fTot"></div>
+    </div>
     <div class="two"><div><label>Valor do serviço (€)</label><input id="fRec" inputmode="decimal" value="${esc(fmtIn(s.recebido))}"></div>
     <div><label>Nº de fotos</label><input id="fFotos" inputmode="numeric" value="${esc(s.fotos)}"></div></div>
     <label>Rolo</label><select id="fRolo">${S.config.rolos.map(r => `<option value="${esc(r.id)}" ${r.id === s.roloId ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select>
@@ -941,7 +1339,7 @@ function formServico(s) {
     <div class="hint" id="fFaltaHint"></div>
     <label>Observação</label><input id="fObs" value="${esc(s.obs)}">
     <div class="preview" id="fPrev"></div>
-    <div class="actions">${novo ? '' : '<button class="btn del" id="fDel">Apagar</button>'}<button class="btn pri" id="fOk">Guardar</button></div>`);
+    <div class="actions">${novo ? '' : '<button class="btn del" id="fDel">Apagar</button>'}<button class="btn" id="fPdf">📄 PDF</button><button class="btn pri" id="fOk">Guardar</button></div>`);
   const prev = () => {
     // simula o cálculo com os valores do formulário
     const dsl = custoDeslocacao(kmValidos(), $('fCarro').value, $('fDesl').value);
@@ -981,23 +1379,75 @@ function formServico(s) {
   $('fPagoTudo').onclick = () => { pagoTocado = true; $('fPago').value = $('fRec').value; prev(); };
   $('fPagoNada').onclick = () => { pagoTocado = true; $('fPago').value = '0'; prev(); };
   const espelhar = () => { if (!pagoTocado && estadoAtual === 'confirmado') $('fPago').value = ($('fData').value || hoje()) <= hoje() ? $('fRec').value : ''; };
-  // pacote: preenche o valor e as horas (e soma as horas extra)
+  // ── detalhe do preço: linhas (pacote, hora extra, outras) e desconto ──
+  let itens = (s.itens || []).map(x => ({ ...x })), descModo = s.desc?.modo === '%' ? '%' : '€';
+  $('fDescV').value = s.desc?.v ? fmtIn(s.desc.v) : ''; $('fDescMotivo').value = s.desc?.motivo || '';
+  const marcarModo = () => $('fDescModo').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === descModo));
+  marcarModo();
+  const desenharItens = () => {
+    $('fItens').innerHTML = itens.length
+      ? `<div style="margin-top:6px">` + itens.map((it, i) => `<div class="it-line">
+        <input class="d" data-it="${i}" data-f="d" value="${esc(it.d)}" placeholder="Descrição (ex.: Livro de assinaturas)">
+        <label class="mini">Quantidade<input data-it="${i}" data-f="q" inputmode="decimal" value="${esc(fmtIn(it.q))}"></label>
+        <label class="mini">Preço (€)<input data-it="${i}" data-f="p" inputmode="decimal" value="${esc(fmtIn(it.p))}"></label><button class="x" type="button" data-itdel="${i}" aria-label="Remover linha">×</button></div>`).join('') + '</div>'
+      : '<div class="hint">Sem linhas: o valor do serviço é o que escreveres em baixo. Escolhe um pacote ou carrega em “+ Linha” para detalhar o preço.</div>';
+  };
+  const orcAtual = () => calcOrc({ itens, desc: { modo: descModo, v: num($('fDescV').value) } });
+  const atualizarTot = () => {
+    const o = orcAtual();
+    $('fRec').readOnly = o.temItens; $('fRec').style.background = o.temItens ? 'var(--bg)' : '';
+    if (o.temItens) { $('fRec').value = fmtIn(o.total); espelhar(); }
+    $('fTot').innerHTML = o.temItens ? `<div class="row"><span class="k">Preço normal</span><span class="v">${eur(o.subtotal)}</span></div>
+      ${o.desconto ? `<div class="row"><span class="k">Desconto${descModo === '%' ? ' (' + fmtIn(num($('fDescV').value)) + '%)' : ''}${$('fDescMotivo').value.trim() ? ' · ' + esc($('fDescMotivo').value.trim()) : ''}</span><span class="v" style="color:var(--ok)">− ${eur(o.desconto)}</span></div>` : ''}
+      <div class="row final"><span class="k">Total a cobrar</span><span class="v">${eur(o.total)}</span></div>` : (num($('fDescV').value) ? '<div class="hint">O desconto só se aplica com linhas — carrega em “+ Linha”.</div>' : '');
+    prev();
+  };
+  // sem linhas e quer desconto: o valor atual passa a ser a primeira linha
+  const garantirLinha = () => { if (!itens.length && num($('fRec').value)) { itens.push({ id: uid(), tipo: 'livre', d: $('fEvento').value.trim() || 'Serviço', q: 1, p: num($('fRec').value) }); desenharItens(); } };
+  $('fItens').oninput = e => { const el = e.target, i = el.dataset.it; if (i == null) return; itens[i][el.dataset.f] = el.dataset.f === 'd' ? el.value : num(el.value); atualizarTot(); };
+  $('fItens').onclick = e => { const i = e.target.dataset.itdel; if (i == null) return; itens.splice(i, 1); desenharItens(); atualizarTot(); };
+  $('fAddItem').onclick = () => { garantirLinha(); itens.push({ id: uid(), tipo: 'livre', d: '', q: 1, p: 0 }); desenharItens(); atualizarTot();
+    const ins = $('fItens').querySelectorAll('input[data-f=d]'); ins[ins.length - 1]?.focus(); };
+  $('fDescModo').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; descModo = b.dataset.m; marcarModo(); atualizarTot(); };
+  $('fDescV').oninput = () => { garantirLinha(); atualizarTot(); };
+  $('fDescMotivo').oninput = atualizarTot;
+  $('fQueroBtn').onclick = () => {
+    const quero = num($('fQuero').value); if (!quero) return toast('Escreve quanto queres cobrar', 'erro');
+    garantirLinha(); const sub = orcAtual().subtotal;
+    if (!sub) return toast('Primeiro escolhe um pacote ou acrescenta uma linha', 'erro');
+    if (quero > sub) return toast(`É mais do que o preço normal (${eur(sub)}) — acrescenta uma linha`, 'erro');
+    descModo = '€'; marcarModo(); $('fDescV').value = fmtIn(r2(sub - quero)); $('fQuero').value = ''; atualizarTot();
+    if (!$('fDescMotivo').value.trim()) $('fDescMotivo').focus();
+  };
+  // pacote: põe a linha do pacote (e das horas extra) no detalhe do preço
   const aplicarPacote = mudouPacote => {
     const p = pacoteDe($('fPacote').value);
-    if (!p) { $('fPacoteHint').textContent = (S.config.pacotes || []).length ? '' : 'Cria os pacotes em Mais → Ajustes → Pacotes.'; return; }
+    itens = itens.filter(it => it.tipo !== 'pacote' && it.tipo !== 'extra');
+    if (!p) { $('fPacoteHint').textContent = (S.config.pacotes || []).length ? '' : 'Cria os pacotes em Mais → Ajustes → Pacotes.'; desenharItens(); atualizarTot(); return; }
     if (mudouPacote || !num($('fDur').value)) $('fDur').value = fmtIn(num(p.horas));
     const v = valorPacote(p, num($('fDur').value));
-    $('fRec').value = fmtIn(r2(v.valor)); espelhar();
+    const novas = [{ id: uid(), tipo: 'pacote', d: `Pacote ${p.nome} (${fmtH(p.horas)})${p.inclui ? ' — ' + p.inclui : ''}`, q: 1, p: num(p.preco) }];
+    if (v.extra && S.config.horaExtra) novas.push({ id: uid(), tipo: 'extra', d: 'Hora extra', q: v.extra, p: S.config.horaExtra });
+    itens = [...novas, ...itens];
     $('fPacoteHint').textContent = `${p.nome}: ${fmtH(p.horas)} por ${eur(p.preco)}` + (v.extra ? (S.config.horaExtra ? ` + ${fmtH(v.extra)} extra × ${eur(S.config.horaExtra)}` : ` · ${fmtH(v.extra)} a mais (sem preço de hora extra definido)`) : '') + (p.inclui ? ` · ${p.inclui}` : '');
+    desenharItens(); atualizarTot();
   };
-  $('fPacote').onchange = () => { aplicarPacote(true); prev(); };
-  $('fDur').addEventListener('change', () => { if (pacoteDe($('fPacote').value)) { aplicarPacote(false); prev(); } });
+  $('fPacote').onchange = () => aplicarPacote(true);
+  $('fDur').addEventListener('change', () => { if (pacoteDe($('fPacote').value)) aplicarPacote(false); });
   if (pacoteDe(s.pacoteId)) { const p = pacoteDe(s.pacoteId); $('fPacoteHint').textContent = `${p.nome}: ${fmtH(p.horas)} por ${eur(p.preco)}${p.inclui ? ' · ' + p.inclui : ''}`; }
   else if (!(S.config.pacotes || []).length) $('fPacoteHint').textContent = 'Cria os pacotes em Mais → Ajustes → Pacotes.';
+  // cliente já conhecido: preenche telefone e email
+  $('fCliente').onchange = () => { const nm = $('fCliente').value.trim().toLowerCase(), c = listaClientes().find(x => x.nome.toLowerCase() === nm); if (!c) return;
+    if (!$('fTel').value.trim() && c.tel) { $('fTel').value = c.tel; telAcoes(); } if (!$('fEmail').value.trim() && c.email) $('fEmail').value = c.email; };
   const kmValidos = ligarKm('f', kmEst, () => prev());
   ['fData', 'fRolo', 'fRec', 'fFotos', 'fAbater', 'fCarro', 'fDesl'].forEach(i => $(i).oninput = () => { espelhar(); prev(); });
-  $('fPago').oninput = () => { pagoTocado = true; prev(); }; prev();
-  $('fOk').onclick = async () => {
+  $('fPago').oninput = () => { pagoTocado = true; prev(); };
+  desenharItens();
+  // vindo do simulador com pacote: cria as linhas e, se o preço for mais baixo, põe a diferença como desconto
+  if (novo && !itens.length && pacoteDe(s.pacoteId)) { const alvo = num(s.recebido); aplicarPacote(false); const sub = orcAtual().subtotal;
+    if (alvo && alvo < sub) { descModo = '€'; marcarModo(); $('fDescV').value = fmtIn(r2(sub - alvo)); } }
+  atualizarTot();
+  const recolher = () => {
     const rolo = S.config.rolos.find(r => r.id === $('fRolo').value);
     const reg = { id: s.id || uid(), criado: s.criado || Date.now(), data: $('fData').value || (estadoAtual === 'orcamento' ? '' : hoje()), evento: $('fEvento').value.trim(),
       recebido: num($('fRec').value), fotos: Math.round(num($('fFotos').value)), roloId: $('fRolo').value,
@@ -1011,11 +1461,19 @@ function formServico(s) {
       if (estadoDe(s) === 'orcamento') reg.respostaEm = hoje(); }
     if (estadoAtual === 'confirmado' && !$('fData').value) return toast('Falta a data do evento', 'erro');
     Object.assign(reg, { estado: estadoAtual, pago: num($('fPago').value), telefone: $('fTel').value.trim(), hora: $('fHora').value || '', duracao: num($('fDur').value) || '', pacoteId: $('fPacote').value, pacoteNome: pacoteDe($('fPacote').value)?.nome || '' });
-    if (reg.pago > reg.recebido && reg.recebido && !confirm('O valor já recebido é maior do que o valor do serviço. Guardar assim?')) return;
-    if (reg.localidade && !km && !confirm('Ainda não calculaste os km desta localidade. Guardar sem custo de deslocação?')) return;
-    if (!reg.recebido && !reg.fotos) return toast('Preenche o valor recebido ou o nº de fotos', 'erro');
-    await guardar('servicos', reg); fecharFolha(); toast('Serviço guardado');
+    const o = orcAtual();
+    Object.assign(reg, { cliente: $('fCliente').value.trim(), email: $('fEmail').value.trim(),
+      itens: o.itens.map(({ id, tipo, d, q, p }) => ({ id: id || uid(), tipo: tipo || 'livre', d: (d || '').trim(), q: num(q), p: num(p) })),
+      desc: o.temItens && o.desconto ? { modo: descModo, v: num($('fDescV').value), motivo: $('fDescMotivo').value.trim() } : null,
+      subtotal: o.temItens ? o.subtotal : '', descontoValor: o.temItens ? o.desconto : 0 });
+    if (o.temItens) reg.recebido = o.total;
+    if (reg.pago > reg.recebido && reg.recebido && !confirm('O valor já recebido é maior do que o valor do serviço. Guardar assim?')) return null;
+    if (reg.localidade && !km && !confirm('Ainda não calculaste os km desta localidade. Guardar sem custo de deslocação?')) return null;
+    if (!reg.recebido && !reg.fotos) { toast('Preenche o valor do serviço ou o nº de fotos', 'erro'); return null; }
+    return reg;
   };
+  $('fOk').onclick = async () => { const reg = recolher(); if (!reg) return; await guardar('servicos', reg); fecharFolha(); toast('Serviço guardado'); };
+  $('fPdf').onclick = async () => { const reg = recolher(); if (!reg) return; await guardar('servicos', reg); abrirPdf(S.servicos.find(x => x.id === reg.id) || reg); };
   if (!novo) $('fDel').onclick = async () => { if (confirm('Apagar este serviço?')) { await apagar('servicos', s.id); fecharFolha(); toast('Serviço apagado'); } };
 }
 
@@ -1161,6 +1619,10 @@ function desenharCfg() {
     <input data-c="${i}" data-f="nome" value="${esc(v.nome)}" placeholder="Nome do carro"><input data-c="${i}" data-f="consumo" inputmode="decimal" value="${v.consumo ? String(v.consumo).replace('.', ',') : ''}" placeholder="5,5">
     <button class="x" data-cdel="${i}">×</button></div>`).join('') : '<div class="hint" style="margin-bottom:10px">Ainda não há carros.</div>';
   $('cfgInvPor').innerHTML = c.pessoas.map((p, i) => `<option value="${i}" ${i === c.investimentoPor ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  $('cfgEmpNome').value = c.empresa.nome || ''; $('cfgEmpTel').value = c.empresa.telefone || ''; $('cfgEmpEmail').value = c.empresa.email || ''; $('cfgEmpInsta').value = c.empresa.insta || '';
+  $('cfgSinal').value = c.sinalPct ? fmtIn(c.sinalPct) : ''; $('cfgValidade').value = c.validade || ''; $('cfgCondicoes').value = c.condicoes || '';
+  $('cfgMsgs').innerHTML = MSG_DEF.map(([id, nome, def]) => `<div class="msg-cfg"><div class="hd"><b>${esc(nome)}</b>${(c.mensagens[id] ?? def) !== def ? `<button type="button" data-mrepor="${id}">Repor original</button>` : ''}</div>
+    <textarea rows="3" data-mtpl="${id}">${esc(c.mensagens[id] ?? def)}</textarea></div>`).join('');
 }
 $('cfgRolos').oninput = e => { const el = e.target; if (el.dataset.r == null) return; cfgSujo = true; cfgRascunho.rolos[el.dataset.r][el.dataset.f] = el.dataset.f === 'nome' ? el.value : num(el.value); };
 $('cfgRolos').onchange = () => desenharCfg();
@@ -1185,12 +1647,21 @@ $('addCarro').onclick = () => { cfgRascunho.carros.push({ id: uid(), nome: `Carr
 $('cfgP1').oninput = e => { cfgRascunho.pessoas[0] = e.target.value; cfgSujo = true; };
 $('cfgP2').oninput = e => { cfgRascunho.pessoas[1] = e.target.value; cfgSujo = true; };
 $('cfgInvPor').onchange = e => { cfgRascunho.investimentoPor = +e.target.value; cfgSujo = true; };
+[['cfgEmpNome', 'nome'], ['cfgEmpTel', 'telefone'], ['cfgEmpEmail', 'email'], ['cfgEmpInsta', 'insta']].forEach(([id, k]) => $(id).oninput = e => { cfgRascunho.empresa[k] = e.target.value; cfgSujo = true; });
+$('cfgSinal').oninput = e => { cfgRascunho.sinalPct = Math.min(100, num(e.target.value)); cfgSujo = true; };
+$('cfgValidade').oninput = e => { cfgRascunho.validade = Math.round(num(e.target.value)); cfgSujo = true; };
+$('cfgCondicoes').oninput = e => { cfgRascunho.condicoes = e.target.value; cfgSujo = true; };
+$('cfgMsgs').oninput = e => { const id = e.target.dataset.mtpl; if (!id) return; cfgRascunho.mensagens[id] = e.target.value; cfgSujo = true; };
+$('cfgMsgs').onclick = e => { const id = e.target.dataset.mrepor; if (!id) return; delete cfgRascunho.mensagens[id]; cfgSujo = true; desenharCfg(); };
 $('guardarCfg').onclick = async () => {
   const c = cfgRascunho;
   c.pessoas = c.pessoas.map((p, i) => (p || '').trim() || ['Pessoa 1', 'Pessoa 2'][i]);
   c.rolos = c.rolos.filter(r => (r.nome || '').trim());
   c.pacotes = c.pacotes.filter(p => (p.nome || '').trim()).map(p => ({ ...p, nome: p.nome.trim(), inclui: (p.inclui || '').trim() }));
   c.carros = c.carros.filter(v => (v.nome || '').trim()); c.base = (c.base || '').trim() || BASE_DEFAULT;
+  c.empresa = Object.fromEntries(Object.entries(c.empresa).map(([k, v]) => [k, String(v || '').trim()])); if (!c.empresa.nome) c.empresa.nome = 'MemoryBox';
+  c.condicoes = String(c.condicoes || '').trim();
+  for (const [id, , def] of MSG_DEF) { const t = String(c.mensagens[id] ?? '').trim(); if (!t || t === def) delete c.mensagens[id]; else c.mensagens[id] = t; }
   if (!c.rolos.length) return toast('Precisas de pelo menos um rolo', 'erro');
   await guardarConfig(c); cfgSujo = false; renderConfig(); toast('Configuração guardada');
 };
@@ -1224,7 +1695,7 @@ const fmtV = (v, f) => (v === '' || v == null) ? '—' : (f ? f(v) : String(v));
 function camposDe(col) {
   const P = S.config.pessoas;
   return col === 'servicos'
-    ? [['estado', 'Estado', v => ESTADOS[v] || v], ['orcFase', 'Orçamento', v => FASES[v] || v], ['pacoteNome', 'Pacote'], ['data', 'Data', dataPT], ['hora', 'Hora'], ['duracao', 'Duração (h)'], ['evento', 'Evento'], ['telefone', 'Telefone'], ['pago', 'Já recebido', eur], ['recebido', 'Recebido', eur], ['fotos', 'Nº fotos'], ['roloId', 'Rolo', id => (S.config.rolos.find(r => r.id === id) || {}).nome || id], ['localidade', 'Localidade'], ['km', 'Km (ida)', v => String(v).replace('.', ',') + ' km'], ['carroNome', 'Carro'], ['deslocacoes', 'Deslocações'], ['custoDesloc', 'Custo deslocação', eur], ['abater', 'Quero abater', eur], ['obs', 'Observação']]
+    ? [['estado', 'Estado', v => ESTADOS[v] || v], ['orcFase', 'Orçamento', v => FASES[v] || v], ['pacoteNome', 'Pacote'], ['data', 'Data', dataPT], ['hora', 'Hora'], ['duracao', 'Duração (h)'], ['evento', 'Evento'], ['cliente', 'Cliente'], ['telefone', 'Telefone'], ['email', 'Email'], ['subtotal', 'Preço normal', eur], ['descontoValor', 'Desconto', eur], ['pago', 'Já recebido', eur], ['recebido', 'Recebido', eur], ['fotos', 'Nº fotos'], ['roloId', 'Rolo', id => (S.config.rolos.find(r => r.id === id) || {}).nome || id], ['localidade', 'Localidade'], ['km', 'Km (ida)', v => String(v).replace('.', ',') + ' km'], ['carroNome', 'Carro'], ['deslocacoes', 'Deslocações'], ['custoDesloc', 'Custo deslocação', eur], ['abater', 'Quero abater', eur], ['obs', 'Observação']]
     : [['data', 'Data', dataPT], ['tipo', 'Tipo'], ['descricao', 'Descrição'], ['total', 'Valor total', eur], ['quantidade', 'Nº de rolos'], ['p1', P[0], eur], ['p2', P[1], eur], ['obs', 'Observação']];
 }
 function diferencas(col, antes, depois) {
@@ -1255,6 +1726,11 @@ function diferencasConfig(a, d) {
   lista(a.pacotes || [], d.pacotes || [], 'Pacote', [['horas', 'horas', fmtH], ['preco', 'preço', eur], ['inclui', 'inclui']]);
   if (num(a.horaExtra) !== num(d.horaExtra)) out.push(`Hora extra: ${a.horaExtra ? eur(a.horaExtra) : '—'} → ${d.horaExtra ? eur(d.horaExtra) : '—'}`);
   lista(a.carros, d.carros, 'Carro', [['consumo', 'média', v => v ? String(v).replace('.', ',') + ' L/100km' : '—']]);
+  if (JSON.stringify(a.empresa) !== JSON.stringify(d.empresa)) out.push('Contactos do orçamento alterados');
+  if (num(a.sinalPct) !== num(d.sinalPct)) out.push(`Sinal: ${fmtIn(a.sinalPct)}% → ${fmtIn(d.sinalPct)}%`);
+  if (num(a.validade) !== num(d.validade)) out.push(`Validade do orçamento: ${a.validade} → ${d.validade} dias`);
+  if ((a.condicoes || '') !== (d.condicoes || '')) out.push('Condições do orçamento alteradas');
+  if (JSON.stringify(a.mensagens || {}) !== JSON.stringify(d.mensagens || {})) out.push('Mensagens prontas alteradas');
   return out;
 }
 async function registar(acao, tipo, titulo, detalhes) {

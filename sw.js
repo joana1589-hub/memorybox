@@ -1,9 +1,9 @@
 // MemoryBox — Service Worker
 // Muda a versão sempre que publicares uma alteração para os telemóveis apanharem a versão nova.
-const VERSAO = 'memorybox-v18';
+const VERSAO = 'memorybox-v19';
 
 const ESSENCIAIS = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
-const CDN_CACHE = ['www.gstatic.com'];
+const CDN_CACHE = ['www.gstatic.com', 'cdn.jsdelivr.net'];
 const NUNCA = ['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com',
   'firebaseapp.com', 'apis.google.com', 'accounts.google.com'];
 
