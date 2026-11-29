@@ -437,12 +437,12 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
       <div class="hint">Se um evento durar mais horas do que o pacote, a app soma as horas extra ao valor.</div>
     </div>
 
-    <h2>Rolos</h2>
+    <h2>Rolos que já tinham</h2>
     <div class="card">
       <div id="cfgRolos"></div>
       <button class="btn sm" id="addRolo">+ Adicionar rolo</button>
       <label>Avisar quando restarem menos de (fotos)</label><input id="cfgAviso" inputmode="numeric" placeholder="200">
-      <div class="hint">“Rolos no início” = quantos rolos tinham antes de registar compras na app. As compras do tipo Rolo somam ao stock.</div>
+      <div class="hint">Aqui ficam só os rolos que já tinham antes de usarem a app (“Rolos no início”). Os rolos novos registam-se em <b>Compras</b> (tipo Rolo), com o tamanho, o nome e o preço — cada um fica com o seu custo por foto. Quando um rolo acaba, deixa de aparecer para escolher.</div>
     </div>
 
     <h2>Investimento inicial</h2>
@@ -718,18 +718,63 @@ const telLimpo = t => { let d = String(t || '').replace(/[^\d+]/g, ''); if (d.st
 // com id: botão "Mensagem" (mensagens prontas); sem id: link simples para o WhatsApp
 const htmlContacto = (tel, id) => { const t = telLimpo(tel), ok = t.length >= 9; if (!ok && !id) return '';
   return `<div class="acoes">${ok ? `<a href="tel:+${t}" data-link>📞 Ligar</a>` : ''}${id ? `<button type="button" class="msgb" data-msg="${esc(id)}">💬 Mensagem</button>` : `<a class="wa" href="https://wa.me/${t}" target="_blank" rel="noopener" data-link>WhatsApp</a>`}</div>`; };
-// stock: (rolos no início + rolos comprados) × fotos por rolo − fotos já usadas; os eventos futuros ficam reservados
-function stockRolos() {
-  const h = hoje();
-  return S.config.rolos.map(r => {
-    const comprados = S.compras.filter(c => c.roloId === r.id).reduce((a, c) => a + (num(c.quantidade) || 0), 0);
-    const total = (num(r.iniciais) + comprados) * num(r.fotos);
-    const deste = S.servicos.filter(s => ativo(s) && s.roloId === r.id);
-    const usadas = deste.filter(s => (s.data || '') <= h).reduce((a, s) => a + num(s.fotos), 0);
-    const reservadas = deste.filter(s => (s.data || '') > h).reduce((a, s) => a + num(s.fotos), 0);
+// ── ROLOS ──
+// Cada rolo (os que já tinham, em Ajustes, e cada compra de rolos) é um "lote" com o seu tamanho e o seu custo por foto.
+// As fotos dos serviços gastam os rolos por ordem (o mais antigo primeiro), ou um rolo escolhido no serviço.
+// Um rolo 15x20 também imprime 10x15 (cada folha 15x20 dá duas 10x15).
+const TAMANHOS = ['10x15', '15x20'];
+const FOTOS_ROLO = { '10x15': 700, '15x20': 350 };
+const tamDe = nome => /15\s*[x×]\s*20/i.test(nome || '') ? '15x20' : '10x15';
+const tamRolo = r => r ? (r.tamanho || tamDe(r.nome)) : '10x15';
+function tamServ(s) { if (s.tamanho) return s.tamanho; const r = S.config.rolos.find(x => x.id === s.roloId); return r ? tamRolo(r) : tamDe(s.roloNome); }
+const compativel = (l, P) => l.tamanho === P || (P === '10x15' && l.tamanho === '15x20');
+const fatorLote = (l, P) => l.tamanho === '15x20' && P === '10x15' ? 0.5 : 1;
+function lotes() {
+  const out = [];
+  for (const r of S.config.rolos) { const n = num(r.iniciais), fr = num(r.fotos); if (!(n > 0 && fr > 0)) continue;
+    out.push({ id: 'ini:' + r.id, nome: r.nome || 'Rolo', tamanho: tamRolo(r), data: '', rolos: n, fr, fotos: n * fr, cf: num(r.preco) / fr, inicial: true }); }
+  for (const c of S.compras) { if (c.tipo !== 'Rolo') continue;
+    const r = S.config.rolos.find(x => x.id === c.roloId), tam = c.tamanho || tamRolo(r), fr = num(c.fotosRolo) || num(r && r.fotos) || FOTOS_ROLO[tam], n = num(c.quantidade);
+    if (!(n > 0 && fr > 0)) continue;
+    out.push({ id: 'c:' + c.id, nome: c.descricao || 'Rolo ' + tam, tamanho: tam, data: c.data || '', rolos: n, fr, fotos: n * fr, cf: num(c.total) > 0 ? num(c.total) / (n * fr) : (r ? custoFoto(r) : 0) }); }
+  return out.sort((a, b) => (a.data || '').localeCompare(b.data || '') || a.id.localeCompare(b.id));
+}
+function alocarFotos() {
+  const h = hoje(), Ls = lotes().map(l => ({ ...l, usadas: 0, reservadas: 0, gasto: 0 })), porServ = {}, semStock = {};
+  const ordem = S.servicos.filter(s => ativo(s) && num(s.fotos) > 0).sort((a, b) => (a.data || '').localeCompare(b.data || '') || (a.criado || 0) - (b.criado || 0));
+  for (const s of ordem) {
+    const P = tamServ(s), fut = (s.data || '') > h, total = num(s.fotos); let falta = total, custo = 0; const usou = [];
+    const tirar = (l, forcar) => { const f = fatorLote(l, P), livres = Math.max(0, (l.fotos - l.gasto) / f), n = forcar ? falta : Math.min(falta, livres); if (n <= 1e-9) return;
+      l.gasto += n * f; if (fut) l.reservadas += n * f; else l.usadas += n * f; custo += n * f * l.cf; falta -= n; usou.push(l); };
+    const fixo = s.loteId && Ls.find(l => l.id === s.loteId && compativel(l, P));
+    if (fixo) tirar(fixo, true);
+    else for (const l of Ls) if (l.tamanho === P) tirar(l);   // automático: só rolos do mesmo tamanho (um 15x20 para 10x15 escolhe-se à mão)
+    if (falta > 1e-9) { const k = fut ? P : P + ':passado'; semStock[k] = (semStock[k] || 0) + falta; const ref = [...Ls].reverse().find(l => compativel(l, P)); custo += falta * (ref ? ref.cf * fatorLote(ref, P) : num(s.custoFotoGuardado)); }
+    porServ[s.id] = { custo, cf: custo / total, tamanho: P, lotes: [...new Set(usou.map(l => l.nome))], semStock: falta > 1e-9 ? falta : 0 };
+  }
+  return { lotes: Ls, porServ, semStock };
+}
+// custo por foto "de agora" para um tamanho (o rolo mais antigo que ainda tem fotos)
+function custoAtual(P, A) {
+  A = A || alocarFotos();
+  const l = A.lotes.find(l => l.tamanho === P && l.gasto < l.fotos - 0.5) || A.lotes.find(l => compativel(l, P) && l.gasto < l.fotos - 0.5) || [...A.lotes].reverse().find(l => compativel(l, P));
+  return l ? l.cf * fatorLote(l, P) : 0;
+}
+// rolos que ainda têm fotos (para escolher), mais o que já estiver escolhido
+function lotesDisponiveis(P, atual) {
+  const h = hoje(), A = alocarFotos();
+  return A.lotes.filter(l => compativel(l, P) && (l.fotos - l.usadas > 0.5 || l.id === atual));
+}
+const opLotes = (P, atual) => `<option value="">Automático (o rolo ${P} mais antigo)</option>` + lotesDisponiveis(P, atual).map(l => `<option value="${esc(l.id)}" ${l.id === atual ? 'selected' : ''}>${esc(l.nome)} · ${l.tamanho} · restam ${fotosN(l.fotos - l.usadas)}${l.tamanho !== P ? ' (×2 em 10x15)' : ''}</option>`).join('');
+// stock por tamanho
+function stockRolos(A) {
+  A = A || alocarFotos();
+  return TAMANHOS.map(P => {
+    const Ls = A.lotes.filter(l => l.tamanho === P);
+    const total = Ls.reduce((a, l) => a + l.fotos, 0), usadas = Ls.reduce((a, l) => a + l.usadas, 0), reservadas = Ls.reduce((a, l) => a + l.reservadas, 0) + (A.semStock[P] || 0), semRolo = A.semStock[P + ':passado'] || 0;
     const restam = total - usadas, depois = restam - reservadas;
-    return { rolo: r, comprados, total, usadas, reservadas, restam, depois, baixo: depois < S.config.avisoFotos };
-  });
+    return { tamanho: P, semRolo, lotes: Ls, ativos: Ls.filter(l => l.fotos - l.usadas > 0.5), gastos: Ls.filter(l => l.fotos - l.usadas <= 0.5).length, total, usadas, reservadas, restam, depois, baixo: depois < S.config.avisoFotos };
+  }).filter(x => x.lotes.length || x.reservadas || x.semRolo);
 }
 
 function custoFoto(rolo) { return rolo && rolo.fotos > 0 ? rolo.preco / rolo.fotos : 0; }
@@ -741,11 +786,11 @@ function calcular() {
   let falta = investimento;
   const linhas = {};
   const T = { recebido: 0, valor: 0, fotos: 0, custo: 0, desl: 0, km: 0, lucro: 0, abate: 0, dividir: 0, p1: 0, p2: 0, receber: 0, orc: 0 };
+  const A = alocarFotos();
   for (const s of ordem) {
-    const rolo = cfg.rolos.find(r => r.id === s.roloId);
-    const cf = rolo ? custoFoto(rolo) : num(s.custoFotoGuardado);
-    const recebido = num(s.recebido), fotos = num(s.fotos);
-    const custo = fotos * cf;
+    const a = A.porServ[s.id], tam = tamServ(s), recebido = num(s.recebido), fotos = num(s.fotos);
+    const cf = a ? a.cf : custoAtual(tam, A), custo = a ? a.custo : fotos * cf;
+    const roloTxt = tam + (a && a.lotes.length ? ' · ' + a.lotes.join(' + ') : ''), semStock = a ? a.semStock : 0, rolo = null;
     const desl = num(s.custoDesloc);
     const lucroPrev = r2(recebido - custo - desl);   // se receberem tudo
     const conta = ativo(s);   // orçamentos e cancelados não contam nos totais nem abatem
@@ -761,7 +806,7 @@ function calcular() {
     const dividir = r2(p1 + p2);
     const receber = conta ? Math.max(0, r2(recebido - pago)) : 0;
     const lucro = r2(pago - custo - desl), margem = pago ? lucro / pago : 0;   // lucro do serviço: só o que já entrou
-    const L = { rolo, cf, custo, desl, lucro, lucroPrev, margem, pago, abateReal, dividir, p1, p2, fundo, faltaDepois: falta, conta, receber, comPag };
+    const L = { rolo, roloTxt, semStock, tamanho: tam, cf, custo, desl, lucro, lucroPrev, margem, pago, abateReal, dividir, p1, p2, fundo, faltaDepois: falta, conta, receber, comPag };
     linhas[s.id] = L;
     if (estadoDe(s) === 'orcamento') T.orc++;
     if (!conta) continue;
@@ -776,7 +821,7 @@ function calcular() {
   T.gastos = r2(investimento + compras.total + T.deslFeitas);
   T.lucro = r2(T.recebido - T.gastos);
   T.margem = T.recebido ? T.lucro / T.recebido : 0;
-  return { investimento, recuperado: T.abate, falta: Math.max(0, r2(investimento - T.abate)), T, linhas, ordem, compras };
+  return { A, investimento, recuperado: T.abate, falta: Math.max(0, r2(investimento - T.abate)), T, linhas, ordem, compras };
 }
 
 // ── RESUMO: avisos, próximos eventos, stock e gráfico ──
@@ -784,11 +829,11 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 const MESES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const fotosN = n => Math.round(n).toLocaleString('pt-PT');
 function renderExtrasResumo(C) {
-  const h = hoje(), st = stockRolos();
+  const h = hoje(), st = stockRolos(C.A);
   // avisos de stock
   $('r-avisos').innerHTML = st.filter(x => x.baixo && (x.usadas || x.reservadas)).map(x => x.depois < 0
-    ? `<div class="aviso mau">⚠️ <b>${esc(x.rolo.nome)}:</b> os próximos eventos precisam de ${fotosN(x.reservadas)} fotos e só restam ${fotosN(x.restam)}. Faltam <b>${fotosN(-x.depois)} fotos</b> — compra mais rolos.</div>`
-    : `<div class="aviso">⚠️ <b>${esc(x.rolo.nome)}:</b> ${x.reservadas ? `depois dos próximos eventos ficam` : 'restam'} só <b>${fotosN(x.depois)} fotos</b>. Pensa em comprar mais.</div>`).join('');
+    ? `<div class="aviso mau">⚠️ <b>Fotos ${x.tamanho}:</b> os próximos serviços precisam de ${fotosN(x.reservadas)} fotos e só restam ${fotosN(x.restam)}. Faltam <b>${fotosN(-x.depois)} fotos</b> — comprem mais rolos.</div>`
+    : `<div class="aviso">⚠️ <b>Fotos ${x.tamanho}:</b> ${x.reservadas ? `depois dos próximos eventos ficam` : 'restam'} só <b>${fotosN(x.depois)} fotos</b>. Pensem em comprar mais.</div>`).join('');
   // próximos eventos
   const prox = C.ordem.filter(s => (s.data || '') >= h && ativo(s) && !ehVenda(s)).slice(0, 6);
   $('r-prox').innerHTML = prox.length ? prox.map(s => { const d = (s.data || '').split('-'), et = etiqueta(s), L = C.linhas[s.id];
@@ -797,10 +842,13 @@ function renderExtrasResumo(C) {
       <span class="estado ${et.cls}">${et.txt}</span></div>`; }).join('')
     : '<div class="hint" style="margin:0">Sem eventos marcados. Os serviços com data de hoje em diante aparecem aqui.</div>';
   // stock de rolos
-  $('r-stock').innerHTML = st.map(x => { const tot = Math.max(x.total, 1), pu = Math.min(100, x.usadas / tot * 100), pr = Math.min(100 - pu, x.reservadas / tot * 100);
-    return `<div class="stock"><div class="top"><span class="nm">${esc(x.rolo.nome)}</span><span class="q" style="color:${x.depois < 0 ? 'var(--bad)' : x.baixo ? 'var(--warn)' : 'var(--ink)'}">${fotosN(x.restam)} fotos</span></div>
+  $('r-stock').innerHTML = (st.length ? st.map(x => { const tot = Math.max(x.total, 1), pu = Math.min(100, x.usadas / tot * 100), pr = Math.min(100 - pu, x.reservadas / tot * 100);
+    return `<div class="stock"><div class="top"><span class="nm">Rolos ${x.tamanho}</span><span class="q" style="color:${x.depois < 0 ? 'var(--bad)' : x.baixo ? 'var(--warn)' : 'var(--ink)'}">${fotosN(x.restam)} fotos</span></div>
       <div class="sbar"><i class="u" style="width:${pu}%"></i><i class="r" style="width:${pr}%"></i></div>
-      <div class="d">Usadas ${fotosN(x.usadas)} de ${fotosN(x.total)} (${fmtIn(num(x.rolo.iniciais) + x.comprados)} rolo${num(x.rolo.iniciais) + x.comprados === 1 ? '' : 's'})${x.reservadas ? ` · reservadas ${fotosN(x.reservadas)} para próximos eventos → ficam <b>${fotosN(x.depois)}</b>` : ''}${x.restam > 0 && num(x.rolo.fotos) ? ` · ≈ ${(x.restam / num(x.rolo.fotos)).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} rolos` : ''}</div></div>`; }).join('')
+      <div class="d">Usadas ${fotosN(x.usadas)} de ${fotosN(x.total)}${x.reservadas ? ` · reservadas ${fotosN(x.reservadas)} para próximos serviços → ficam <b>${fotosN(x.depois)}</b>` : ''}</div>
+      ${x.ativos.map(l => `<div class="d" style="margin-top:3px">• <b>${esc(l.nome)}</b>${l.data ? ' (' + dataPT(l.data) + ')' : ''} — restam ${fotosN(l.fotos - l.usadas)} · ${eur4(l.cf)}/foto</div>`).join('')}
+      ${x.semRolo ? `<div class="d" style="margin-top:3px;color:var(--warn)">${fotosN(x.semRolo)} fotos de serviços passados sem rolo registado — falta registar uma compra (ou rolos que já tinham, em Ajustes).</div>` : ''}
+      ${x.gastos ? `<div class="d" style="margin-top:3px;opacity:.7">${x.gastos} rolo${x.gastos > 1 ? 's' : ''} já gasto${x.gastos > 1 ? 's' : ''} (escondido${x.gastos > 1 ? 's' : ''})</div>` : ''}</div>`; }).join('') : '<div class="hint" style="margin:0">Ainda não há rolos.</div>')
     + '<div class="hint">Para somar rolos ao stock, regista a compra em Compras com o tipo “Rolo”.</div>';
   desenharGrafico(C);
   renderAtencao(C);
@@ -894,7 +942,7 @@ function render() {
     return `<div class="item${L.conta ? '' : ' inativo'}" role="button" tabindex="0" data-serv="${esc(s.id)}">
       <div class="top"><span class="t">${esc(s.evento || 'Sem nome')}</span><span class="amt">${eur(s.recebido)}</span></div>
       <div style="margin-top:6px"><span class="estado ${et.cls}">${et.txt}</span>${L.receber ? ` <span class="chip warn" style="margin-left:4px">Falta receber ${eur(L.receber)}</span>` : ''}</div>
-      <div class="m">${dataPT(s.data)}${s.hora ? ' ' + s.hora : ''} · ${num(s.fotos).toLocaleString('pt-PT')} fotos · ${esc(L.rolo ? L.rolo.nome : (s.roloNome || 'sem rolo'))}${s.localidade ? ` · 📍 ${esc(s.localidade)}${num(s.km) ? ' ' + fmtKm(s).split(' · ')[0] : ''}` : ''}</div>
+      <div class="m">${dataPT(s.data)}${s.hora ? ' ' + s.hora : ''} · ${num(s.fotos).toLocaleString('pt-PT')} fotos · ${esc(L.roloTxt)}${s.localidade ? ` · 📍 ${esc(s.localidade)}${num(s.km) ? ' ' + fmtKm(s).split(' · ')[0] : ''}` : ''}</div>
       <div class="chips">
         <span class="chip ${L.lucro < 0 ? 'warn' : 'ok'}">Lucro ${eur(L.lucro)}${L.receber ? ` · se receber tudo ${eur(L.lucroPrev)}` : ''}</span>
         ${s.pacoteNome ? `<span class="chip">📦 ${esc(s.pacoteNome)}</span>` : ''}
@@ -911,7 +959,7 @@ function render() {
   const lc = [...S.compras].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   $('listaCompras').innerHTML = lc.length ? lc.map(c => `<button class="item" data-comp="${esc(c.id)}">
       <div class="top"><span class="t">${esc(c.descricao || 'Compra')}</span><span class="amt">${eur(c.total)}</span></div>
-      <div class="m">${dataPT(c.data)}${c.tipo ? ' · ' + esc(c.tipo) : ''}${c.roloId && num(c.quantidade) ? ` · ${num(c.quantidade)} × ${esc((S.config.rolos.find(r => r.id === c.roloId) || {}).nome || 'rolo')}` : ''}${c.obs ? ' · ' + esc(c.obs) : ''}</div>
+      <div class="m">${dataPT(c.data)}${c.tipo ? ' · ' + esc(c.tipo) : ''}${c.tipo === 'Rolo' && num(c.quantidade) ? ` · ${num(c.quantidade)} rolo${num(c.quantidade) > 1 ? 's' : ''} ${c.tamanho || tamRolo(S.config.rolos.find(r => r.id === c.roloId))}` : ''}${c.obs ? ' · ' + esc(c.obs) : ''}</div>
       <div class="chips"><span class="chip">${esc(P[0])} ${eur(c.p1)}</span><span class="chip">${esc(P[1])} ${eur(c.p2)}</span></div>
     </button>`).join('') : '<div class="empty">Sem compras registadas.<br>Carrega no + para adicionar.</div>';
 
@@ -1920,10 +1968,11 @@ function escolherNovo() {
 }
 function formVenda(v0) {
   const novo = !v0 || !v0.id;
-  const v = { id: uid(), tipo: 'venda', estado: 'confirmado', data: hoje(), cliente: '', telefone: '', roloId: S.config.rolos[0]?.id || '', fotos: '', precoFoto: '', obs: '', criado: Date.now(), ...(v0 || {}) };
+  const v = { id: uid(), tipo: 'venda', estado: 'confirmado', data: hoje(), cliente: '', telefone: '', tamanho: '10x15', loteId: '', fotos: '', precoFoto: '', obs: '', criado: Date.now(), ...(v0 || {}) };
   abrirFolha(`<h3>${novo ? 'Nova venda de impressões' : 'Venda de impressões'}</h3>
     <div class="two"><div><label>Data</label><input type="date" id="vData" value="${esc(v.data)}"></div>
-    <div><label>Rolo (tamanho)</label><select id="vRolo">${S.config.rolos.map(r => `<option value="${esc(r.id)}" ${r.id === v.roloId ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select></div></div>
+    <div><label>Tamanho das fotos</label><select id="vTam">${TAMANHOS.map(t => `<option ${t === tamServ(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    <label>Rolo</label><select id="vLote">${opLotes(tamServ(v), v.loteId || '')}</select>
     <div class="hint" id="vCusto"></div>
     <div class="two"><div><label>Nº de fotos</label><input id="vFotos" inputmode="numeric" value="${esc(v.fotos)}"></div>
     <div><label>Preço por foto (€)</label><input id="vPreco" inputmode="decimal" value="${esc(v.precoFoto === '' ? '' : fmtIn(v.precoFoto))}"></div></div>
@@ -1935,21 +1984,21 @@ function formVenda(v0) {
     <div class="actions">${novo ? '' : '<button class="btn del" id="vDel">Apagar</button>'}<button class="btn pri" id="vOk">${novo ? 'Guardar e registar o pagamento' : 'Guardar'}</button></div>
     ${novo ? '' : '<button class="recebi" type="button" id="vRecebi">💶 Recebi um pagamento</button>'}`);
   const prev = () => {
-    const r = S.config.rolos.find(x => x.id === $('vRolo').value), cf = custoFoto(r), f = num($('vFotos').value), pr = num($('vPreco').value);
+    const P = $('vTam').value, A = alocarFotos(), l = A.lotes.find(x => x.id === $('vLote').value), cf = l ? l.cf * fatorLote(l, P) : custoAtual(P, A), f = num($('vFotos').value), pr = num($('vPreco').value);
     const tot = r2(f * pr), custo = r2(f * cf), pago = novo ? 0 : pagoReal(v);
-    $('vCusto').textContent = r ? `Cada foto deste rolo fica a ${eur4(cf)} (rolo de ${eur(r.preco)} dá ${fotosN(r.fotos)} fotos — muda em Ajustes).` : '';
+    $('vCusto').textContent = cf ? `Cada foto ${P} fica a ${eur4(cf)}${l ? ' (' + l.nome + ')' : ' (rolo mais antigo com fotos)'}.` : 'Ainda não há rolos deste tamanho registados (Compras).';
     $('vPrev').innerHTML = `<div class="row"><span class="k">Total a cobrar</span><span class="v">${eur(tot)}</span></div>
       <div class="row"><span class="k">Custo das fotos</span><span class="v">${eur(custo)}</span></div>
       <div class="row"><span class="k">Lucro${novo ? '' : ' (com o que já entrou)'}</span><span class="v">${eur(novo ? tot - custo : pago - custo)}</span></div>
       ${!novo && pago < tot ? `<div class="row"><span class="k">Falta receber</span><span class="v" style="color:var(--warn)">${eur(tot - pago)}</span></div>` : ''}`;
   };
-  ['vRolo', 'vFotos', 'vPreco'].forEach(i => $(i).oninput = prev); $('vRolo').onchange = prev; prev();
+  ['vFotos', 'vPreco'].forEach(i => $(i).oninput = prev); $('vLote').onchange = prev;
+  $('vTam').onchange = () => { $('vLote').innerHTML = opLotes($('vTam').value, ''); prev(); }; prev();
   if (!novo && $('vPags')) { const pg = v.pagamentos || []; $('vPags').innerHTML = pg.length ? `<div class="hint" style="margin-top:8px">${pg.map(x => `${dataPT(x.data)} · ${eur(x.valor)}`).join('<br>')}</div>` : ''; }
   const recolherV = () => {
     const f = Math.max(0, Math.round(num($('vFotos').value))), pr = num($('vPreco').value);
     if (!f) { toast('Escreve quantas fotos', 'erro'); return null; }
-    const r = S.config.rolos.find(x => x.id === $('vRolo').value);
-    return { ...v, data: $('vData').value || hoje(), roloId: $('vRolo').value, roloNome: r?.nome || '', custoFotoGuardado: custoFoto(r), fotos: f, precoFoto: pr, recebido: r2(f * pr),
+    return { ...v, data: $('vData').value || hoje(), tamanho: $('vTam').value, loteId: $('vLote').value, roloNome: $('vTam').value, custoFotoGuardado: custoAtual($('vTam').value), fotos: f, precoFoto: pr, recebido: r2(f * pr),
       cliente: $('vCli').value.trim(), telefone: $('vTel').value.trim(), obs: $('vObs').value.trim(),
       evento: 'Venda de impressões' + ($('vCli').value.trim() ? ' — ' + $('vCli').value.trim() : ''), pago: pagoReal(v) };
   };
@@ -2019,7 +2068,8 @@ function formServico(s) {
       <div class="kmline" id="fSinalBox" style="align-items:center;margin-top:8px;${pctSinal(s) > 0 ? '' : 'display:none'}"><input id="fSinalPct" inputmode="decimal" value="${esc(fmtIn(pctSinal(s) || num(S.config.sinalPct) || 30))}" style="max-width:110px"><b>%</b><span class="hint" id="fSinalInfo" style="margin:0"></span></div></div>
     <div class="two"><div><label>Valor do serviço (€)</label><input id="fRec" inputmode="decimal" value="${esc(fmtIn(s.recebido))}"></div>
     <div><label>Nº de fotos</label><input id="fFotos" inputmode="numeric" value="${esc(s.fotos)}"></div></div>
-    <label>Rolo</label><select id="fRolo">${S.config.rolos.map(r => `<option value="${esc(r.id)}" ${r.id === s.roloId ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select>
+    <div class="two"><div><label>Tamanho das fotos</label><select id="fTam">${TAMANHOS.map(t => `<option ${t === tamServ(s) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div><label>Rolo</label><select id="fLote">${opLotes(tamServ(s), s.loteId || '')}</select></div></div>
     <div class="hint" id="fStockHint"></div>
     <label>Já recebido</label>
     <div class="preview" style="margin-top:4px"><div class="row"><span class="k">${(s.pagamentos || []).length ? s.pagamentos.length + ' pagamento' + (s.pagamentos.length > 1 ? 's' : '') : 'Até agora'}</span><span class="v">${eur(pagoReal(s))}</span></div>
@@ -2041,18 +2091,17 @@ function formServico(s) {
       $('fSinalInfo').textContent = pct && v ? `= ${eur(r2(v * pct / 100))}` : pct && $('fModoOps').style.display !== 'none' ? 'do valor escolhido' : ''; }
     // simula o cálculo com os valores do formulário
     const dsl = custoDeslocacao(kmValidos(), $('fCarro').value, $('fDesl').value);
-    const tmp = { ...s, id: s.id || '__novo', criado: s.criado || Date.now(), data: $('fData').value, roloId: $('fRolo').value, recebido: num($('fRec').value), fotos: num($('fFotos').value), abater: num($('fAbater').value), custoDesloc: dsl.custo, estado: estadoAtual };
+    const tmp = { ...s, id: s.id || '__novo', criado: s.criado || Date.now(), data: $('fData').value, tamanho: $('fTam').value, loteId: $('fLote').value, recebido: num($('fRec').value), fotos: num($('fFotos').value), abater: num($('fAbater').value), custoDesloc: dsl.custo, estado: estadoAtual };
     const outros = tmp.data ? S.servicos.filter(x => x.id !== s.id && x.data === tmp.data && estadoDe(x) !== 'cancelado') : [];
     $('fChoque').innerHTML = outros.length && estadoAtual !== 'cancelado' ? `<div class="choque">⚠️ Já têm neste dia: ${outros.map(x => `<b>${esc(x.evento || 'evento')}</b>${x.hora ? ' às ' + x.hora : ''} (${etiqueta(x).txt.toLowerCase()})`).join(', ')}.</div>` : '';
     $('fEstadoHint').textContent = estadoAtual === 'orcamento' ? 'Orçamento: fica no separador Orçamentos e não conta nos totais. Quando o cliente aceitar, escolhe Confirmado.' : estadoAtual === 'cancelado' ? 'Cancelado: não conta nos totais.' : '';
     const falta = r2(tmp.recebido - pagoReal(s));
     $('fPagoHint').textContent = estadoAtual !== 'confirmado' ? '' : falta > 0 ? `Falta receber ${eur(falta)}.` : tmp.recebido ? 'Tudo recebido ✔' : '';
-    const sx = stockRolos().find(x => x.rolo.id === tmp.roloId), jaConta = !novo && ativo(s) && s.roloId === tmp.roloId ? num(s.fotos) : 0;
-    const disp = sx ? sx.restam - (sx.reservadas) + jaConta : 0;
-    $('fStockHint').innerHTML = sx && tmp.fotos && estadoAtual !== 'cancelado' ? (tmp.fotos > disp ? `<span style="color:var(--bad)">⚠️ Só há ${fotosN(Math.max(0, disp))} fotos livres no ${esc(sx.rolo.nome)} (contando os outros eventos marcados).</span>` : `${esc(sx.rolo.nome)}: ${fotosN(disp)} fotos livres → ficam ${fotosN(disp - tmp.fotos)}.`) : '';
     const backup = S.servicos; S.servicos = [...S.servicos.filter(x => x.id !== tmp.id), tmp];
     const C = calcular(); S.servicos = backup;
     const L = C.linhas[tmp.id], faltaAntes = L.faltaDepois + L.abateReal;
+    $('fStockHint').innerHTML = tmp.fotos && estadoAtual !== 'cancelado' ? (L.semStock ? `<span style="color:var(--bad)">⚠️ Não há rolo ${esc(tmp.tamanho)} que chegue: faltam ${fotosN(L.semStock)} fotos (contando os outros serviços marcados).</span><br>` : '')
+      + `Custo por foto: <b>${eur4(L.cf)}</b>${L.roloTxt.includes('·') ? ' · ' + esc(L.roloTxt.split(' · ').slice(1).join(' · ')) : ''}` : '';
     $('fFaltaHint').textContent = faltaAntes > 0 ? `Nesta data ainda falta recuperar ${eur(faltaAntes)}.` : 'O investimento já está todo recuperado nesta data.';
     $('fPrev').innerHTML = `
       <div class="row"><span class="k">Custo/foto</span><span class="v">${eur4(L.cf)}</span></div>
@@ -2205,7 +2254,8 @@ function formServico(s) {
   $('fCliente').onchange = () => { const nm = $('fCliente').value.trim().toLowerCase(), c = listaClientes().find(x => x.nome.toLowerCase() === nm); if (!c) return;
     if (!$('fTel').value.trim() && c.tel) { $('fTel').value = c.tel; telAcoes(); } if (!$('fEmail').value.trim() && c.email) $('fEmail').value = c.email; };
   const kmValidos = ligarKm('f', kmEst, () => prev());
-  ['fData', 'fRolo', 'fRec', 'fFotos', 'fAbater', 'fCarro', 'fDesl'].forEach(i => $(i).oninput = () => { espelhar(); prev(); });
+  ['fData', 'fLote', 'fRec', 'fFotos', 'fAbater', 'fCarro', 'fDesl'].forEach(i => $(i).oninput = () => { espelhar(); prev(); });
+  $('fTam').onchange = () => { $('fLote').innerHTML = opLotes($('fTam').value, ''); prev(); }; $('fLote').onchange = prev;
   $('fSinalOn').onchange = () => { $('fSinalBox').style.display = $('fSinalOn').checked ? 'flex' : 'none'; prev(); };
   $('fSinalPct').oninput = prev;
   desenharItens();
@@ -2215,10 +2265,9 @@ function formServico(s) {
   atualizarTudo();
   let ligados = [];
   const recolher = () => {
-    const rolo = S.config.rolos.find(r => r.id === $('fRolo').value);
     const reg = { id: s.id || uid(), criado: s.criado || Date.now(), data: $('fData').value || (estadoAtual === 'orcamento' ? '' : hoje()), evento: $('fEvento').value.trim(),
-      recebido: num($('fRec').value), fotos: Math.round(num($('fFotos').value)), roloId: $('fRolo').value,
-      roloNome: rolo?.nome || '', custoFotoGuardado: custoFoto(rolo), abater: num($('fAbater').value), obs: $('fObs').value.trim() };
+      recebido: num($('fRec').value), fotos: Math.round(num($('fFotos').value)), tamanho: $('fTam').value, loteId: $('fLote').value,
+      roloNome: $('fTam').value, custoFotoGuardado: custoAtual($('fTam').value), abater: num($('fAbater').value), obs: $('fObs').value.trim() };
     if (s.grupoId) reg.grupoId = s.grupoId;
     const km = kmValidos(), dsl = custoDeslocacao(km, $('fCarro').value, $('fDesl').value);
     Object.assign(reg, { localidade: $('fLocal').value.trim(), km, kmMin: km ? kmEst.min : null, kmAprox: km ? kmEst.aprox : false, kmNome: km ? kmEst.nome : '',
@@ -2277,7 +2326,7 @@ function formServico(s) {
 let simUltimo = { local: '', km: 0 }, simVals = null;
 function simulador(opts = {}) {
   if (opts.local && opts.local.trim() !== simUltimo.local) simUltimo = { local: opts.local.trim(), km: 0 };
-  const v = simVals || { carroId: S.config.carros.length === 1 ? S.config.carros[0].id : '', desl: 1, fotos: '', roloId: S.config.rolos[0]?.id || '', margem: 60, outros: '', preco: '', pacoteId: '', horas: '' };
+  const v = simVals || { carroId: S.config.carros.length === 1 ? S.config.carros[0].id : '', desl: 1, fotos: '', tamanho: '10x15', margem: 60, outros: '', preco: '', pacoteId: '', horas: '' };
   abrirFolha(`<h3>🧮 Simulador</h3>
     <div class="hint" style="margin:-8px 0 10px">Para ter uma noção da distância, do que se gasta e do preço a pedir. Não fica guardado nada.</div>
     <div class="two"><div><label style="margin-top:0">Pacote</label>${htmlPacotes('sPacote', v.pacoteId)}</div>
@@ -2290,7 +2339,7 @@ function simulador(opts = {}) {
     <div><label>Média do carro (L/100km)</label><input id="sCons" inputmode="decimal" placeholder="escolhe o carro"></div></div>
     <div class="hint" id="sCombHint"></div>
     <div class="two"><div><label>Nº de fotos (estimado)</label><input id="sFotos" inputmode="numeric" value="${esc(v.fotos)}" placeholder="Ex.: 400"></div>
-    <div><label>Rolo</label><select id="sRolo">${S.config.rolos.map(r => `<option value="${esc(r.id)}" ${r.id === v.roloId ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select></div></div>
+    <div><label>Tamanho</label><select id="sRolo">${TAMANHOS.map(t => `<option ${t === (v.tamanho || '10x15') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
     <div class="two"><div><label>Outros custos (€)</label><input id="sOutros" inputmode="decimal" value="${esc(v.outros)}" placeholder="portagens…"></div>
     <div><label>Margem desejada (%)</label><input id="sMargem" inputmode="numeric" value="${esc(v.margem)}"></div></div>
     <div class="preview" id="sRes"></div>
@@ -2303,16 +2352,16 @@ function simulador(opts = {}) {
   consDoCarro();
   const kmValidos = ligarKm('s', simUltimo, () => calc());
   const calc = () => {
-    simVals = { carroId: $('sCarro').value, desl: $('sDesl').value, fotos: $('sFotos').value, roloId: $('sRolo').value, margem: $('sMargem').value, outros: $('sOutros').value, preco: $('sPreco').value, pacoteId: $('sPacote').value, horas: $('sHoras').value };
+    simVals = { carroId: $('sCarro').value, desl: $('sDesl').value, fotos: $('sFotos').value, tamanho: $('sRolo').value, margem: $('sMargem').value, outros: $('sOutros').value, preco: $('sPreco').value, pacoteId: $('sPacote').value, horas: $('sHoras').value };
     const km = kmValidos(), n = Math.max(1, Math.round(num($('sDesl').value)) || 1), kmTotal = km * 2 * n;
     const litros = kmTotal * num($('sCons').value) / 100, comb = litros * num($('sComb').value);
-    const rolo = S.config.rolos.find(r => r.id === $('sRolo').value), fotos = num($('sFotos').value), cFotos = fotos * custoFoto(rolo);
+    const cfS = custoAtual($('sRolo').value), fotos = num($('sFotos').value), cFotos = fotos * cfS;
     const outros = num($('sOutros').value), total = comb + cFotos + outros;
     const falta = km && (!num($('sCons').value) || !num($('sComb').value)) ? '<span style="color:var(--bad)">falta média ou preço</span>' : null;
     $('sRes').innerHTML = `
       <div class="row"><span class="k">Km (ida e volta${n > 1 ? ' × ' + n : ''})</span><span class="v">${km ? Math.round(kmTotal).toLocaleString('pt-PT') + ' km' : '—'}</span></div>
       <div class="row"><span class="k">Combustível${litros ? ` (${litros.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} L)` : ''}</span><span class="v">${falta || eur(comb)}</span></div>
-      <div class="row"><span class="k">Custo das fotos${fotos ? ` (${fotos.toLocaleString('pt-PT')} × ${eur4(custoFoto(rolo))})` : ''}</span><span class="v">${eur(cFotos)}</span></div>
+      <div class="row"><span class="k">Custo das fotos${fotos ? ` (${fotos.toLocaleString('pt-PT')} × ${eur4(cfS)})` : ''}</span><span class="v">${eur(cFotos)}</span></div>
       ${outros ? `<div class="row"><span class="k">Outros custos</span><span class="v">${eur(outros)}</span></div>` : ''}
       <div class="row"><span class="k"><b>Custo total</b></span><span class="v">${eur(total)}</span></div>`;
     const m = Math.min(95, Math.max(0, num($('sMargem').value))) / 100, sug = m < 1 ? total / (1 - m) : 0;
@@ -2351,7 +2400,7 @@ function simulador(opts = {}) {
   $('sCriar').onclick = () => {
     const r = calc(); fecharFolha();
     setTimeout(() => formServico({ localidade: $('sLocal')?.value || simUltimo.local, km: r.km, kmMin: simUltimo.min, kmAprox: simUltimo.aprox, kmNome: simUltimo.nome,
-      carroId: $('sCarro')?.value || simVals.carroId, deslocacoes: r.n, pacoteId: simVals.pacoteId, pacoteNome: pacoteDe(simVals.pacoteId)?.nome || '', duracao: r.horas || '', fotos: r.fotos || '', roloId: simVals.roloId, recebido: r.preco ? r2(r.preco) : '', estado: 'orcamento', orcFase: 'pedido', pedidoEm: hoje(), data: '', pago: 0 }), 250);
+      carroId: $('sCarro')?.value || simVals.carroId, deslocacoes: r.n, pacoteId: simVals.pacoteId, pacoteNome: pacoteDe(simVals.pacoteId)?.nome || '', duracao: r.horas || '', fotos: r.fotos || '', tamanho: simVals.tamanho || '10x15', recebido: r.preco ? r2(r.preco) : '', estado: 'orcamento', orcFase: 'pedido', pedidoEm: hoje(), data: '', pago: 0 }), 250);
   };
 }
 $('btnSim').onclick = simulador;
@@ -2359,13 +2408,15 @@ $('btnSim').onclick = simulador;
 function formCompra(c) {
   const novo = !c; c = c || { data: hoje(), descricao: '', total: '', p1: '', p2: '', tipo: 'Rolo', obs: '' };
   const P = S.config.pessoas, tipos = ['Rolo', 'Material', 'Equipamento', 'Outro'];
+  const r0 = S.config.rolos.find(r => r.id === c.roloId), cTam0 = c.tamanho || (r0 ? tamRolo(r0) : '10x15'), cFr0 = num(c.fotosRolo) || num(r0 && r0.fotos) || FOTOS_ROLO[cTam0];
   abrirFolha(`<h3>${novo ? 'Nova compra' : 'Editar compra'}</h3>
     <div class="two"><div><label>Data</label><input type="date" id="cData" value="${esc(c.data)}"></div>
     <div><label>Tipo</label><select id="cTipo">${tipos.map(t => `<option ${t === c.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
-    <div id="cRoloBox"><div class="two"><div><label>Que rolo?</label><select id="cRolo">${S.config.rolos.map(r => `<option value="${esc(r.id)}" ${r.id === c.roloId ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select></div>
-    <div><label>Quantos rolos?</label><input id="cQtd" inputmode="numeric" value="${esc(c.quantidade ?? 1)}"></div></div>
-    <div class="hint">Soma ao stock de fotos desse rolo.</div></div>
-    <label>Descrição</label><input id="cDesc" value="${esc(c.descricao)}" placeholder="Ex.: Rolo 10x15">
+    <div id="cRoloBox"><div class="two"><div><label>Tamanho do rolo</label><select id="cTam">${TAMANHOS.map(t => `<option ${t === cTam0 ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div><label>Quantos rolos?</label><input id="cQtd" inputmode="numeric" value="${esc(c.quantidade ?? 2)}"></div></div>
+    <label>Fotos por rolo</label><input id="cFr" inputmode="numeric" value="${esc(cFr0)}">
+    <div class="hint" id="cCf"></div></div>
+    <label id="cDescLbl">Descrição</label><input id="cDesc" value="${esc(c.descricao)}" placeholder="Ex.: Rolo 10x15">
     <label>Valor total (€)</label><input id="cTotal" inputmode="decimal" value="${esc(fmtIn(c.total))}">
     <div class="seg" style="margin-top:12px"><button id="cMeias" type="button">A meias</button><button id="cSo1" type="button">Só ${esc(P[0])}</button><button id="cSo2" type="button">Só ${esc(P[1])}</button></div>
     <div class="two"><div><label style="margin-top:0">${esc(P[0])} (€)</label><input id="cP1" inputmode="decimal" value="${esc(fmtIn(c.p1))}"></div>
@@ -2373,19 +2424,23 @@ function formCompra(c) {
     <div class="hint" id="cAviso"></div>
     <label>Observação</label><input id="cObs" value="${esc(c.obs)}">
     <div class="actions">${novo ? '' : '<button class="btn del" id="cDel">Apagar</button>'}<button class="btn pri" id="cOk">Guardar</button></div>`);
+  const cfInfo = () => { const n = num($('cQtd').value) * num($('cFr').value), t = num($('cTotal').value);
+    $('cCf').innerHTML = n ? `${fotosN(n)} fotos ${$('cTam').value}${t ? ` · cada foto fica a <b>${eur4(t / n)}</b>` : ''}${$('cTam').value === '15x20' ? ' (em 10x15 dá o dobro das fotos, a metade do preço)' : ''}` : ''; };
   const roloBox = () => { const eRolo = $('cTipo').value === 'Rolo'; $('cRoloBox').style.display = eRolo ? 'block' : 'none';
-    if (eRolo && !$('cDesc').value.trim()) { const r = S.config.rolos.find(r => r.id === $('cRolo').value); if (r) $('cDesc').placeholder = r.nome; } };
-  $('cTipo').onchange = roloBox; $('cRolo').onchange = roloBox; roloBox();
+    $('cDescLbl').textContent = eRolo ? 'Nome do rolo (para o reconhecerem)' : 'Descrição'; $('cDesc').placeholder = eRolo ? `Ex.: ${$('cTam').value} ${MESES_L[+((($('cData').value || hoje()).slice(5, 7))) - 1]}` : 'Ex.: Moldura'; cfInfo(); };
+  $('cTipo').onchange = roloBox; $('cTam').onchange = () => { $('cFr').value = FOTOS_ROLO[$('cTam').value]; roloBox(); }; roloBox();
+  ['cQtd', 'cFr'].forEach(i => $(i).oninput = cfInfo);
   const aviso = () => { const d = r2(num($('cTotal').value) - num($('cP1').value) - num($('cP2').value)); $('cAviso').textContent = d ? `Atenção: a soma das duas é diferente do total (diferença ${eur(d)}).` : ''; };
   const t = () => num($('cTotal').value);
   $('cMeias').onclick = () => { $('cP1').value = fmtIn(r2(t() / 2)); $('cP2').value = fmtIn(r2(t() - r2(t() / 2))); aviso(); };
   $('cSo1').onclick = () => { $('cP1').value = fmtIn(r2(t())); $('cP2').value = '0'; aviso(); };
   $('cSo2').onclick = () => { $('cP1').value = '0'; $('cP2').value = fmtIn(r2(t())); aviso(); };
-  ['cTotal', 'cP1', 'cP2'].forEach(i => $(i).oninput = aviso); aviso();
+  ['cTotal', 'cP1', 'cP2'].forEach(i => $(i).oninput = () => { aviso(); cfInfo(); }); aviso();
   $('cOk').onclick = async () => {
     const reg = { id: c.id || uid(), data: $('cData').value || hoje(), tipo: $('cTipo').value, descricao: $('cDesc').value.trim(),
       total: num($('cTotal').value), p1: num($('cP1').value), p2: num($('cP2').value), obs: $('cObs').value.trim() };
-    if (reg.tipo === 'Rolo') { reg.roloId = $('cRolo').value; reg.quantidade = Math.max(0, Math.round(num($('cQtd').value))); if (!reg.descricao) reg.descricao = (S.config.rolos.find(r => r.id === reg.roloId) || {}).nome || 'Rolo'; }
+    if (reg.tipo === 'Rolo') { reg.roloId = ''; reg.tamanho = $('cTam').value; reg.fotosRolo = Math.round(num($('cFr').value)) || FOTOS_ROLO[reg.tamanho]; reg.quantidade = Math.max(0, Math.round(num($('cQtd').value)));
+      if (!reg.descricao) reg.descricao = `Rolo ${reg.tamanho} ${dataPT(reg.data)}`; }
     else { reg.roloId = ''; reg.quantidade = 0; }
     if (!reg.total) return toast('Preenche o valor total', 'erro');
     if (!reg.p1 && !reg.p2) { reg.p1 = r2(reg.total / 2); reg.p2 = r2(reg.total - reg.p1); }
@@ -2410,7 +2465,7 @@ function desenharCfg() {
     : '<div class="hint" style="margin:0 0 10px">Ainda não há pacotes.</div>';
   $('cfgHoraExtra').value = c.horaExtra ? fmtIn(c.horaExtra) : '';
   $('cfgRolos').innerHTML = c.rolos.map((r, i) => `<div class="rolo-bloco">
-    <input data-r="${i}" data-f="nome" value="${esc(r.nome)}" placeholder="Nome do rolo">
+    <div class="two"><input data-r="${i}" data-f="nome" value="${esc(r.nome)}" placeholder="Nome do rolo"><select data-r="${i}" data-f="tamanho">${TAMANHOS.map(t => `<option ${t === tamRolo(r) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="edit-line rolo"><label class="mini">Preço (€)<input data-r="${i}" data-f="preco" inputmode="decimal" value="${esc(fmtIn(r.preco))}"></label>
     <label class="mini">Fotos/rolo<input data-r="${i}" data-f="fotos" inputmode="numeric" value="${esc(r.fotos)}"></label>
     <label class="mini">Rolos no início<input data-r="${i}" data-f="iniciais" inputmode="numeric" value="${esc(r.iniciais ?? 1)}"></label><button class="x" data-rdel="${i}" aria-label="Remover rolo">×</button></div>
@@ -2432,14 +2487,14 @@ function desenharCfg() {
   $('cfgMsgs').innerHTML = MSG_DEF.map(([id, nome, def]) => `<div class="msg-cfg"><div class="hd"><b>${esc(nome)}</b>${(c.mensagens[id] ?? def) !== def ? `<button type="button" data-mrepor="${id}">Repor original</button>` : ''}</div>
     <textarea rows="3" data-mtpl="${id}">${esc(c.mensagens[id] ?? def)}</textarea></div>`).join('');
 }
-$('cfgRolos').oninput = e => { const el = e.target; if (el.dataset.r == null) return; cfgSujo = true; cfgRascunho.rolos[el.dataset.r][el.dataset.f] = el.dataset.f === 'nome' ? el.value : num(el.value); };
+$('cfgRolos').oninput = e => { const el = e.target; if (el.dataset.r == null) return; cfgSujo = true; cfgRascunho.rolos[el.dataset.r][el.dataset.f] = ['nome', 'tamanho'].includes(el.dataset.f) ? el.value : num(el.value); };
 $('cfgRolos').onchange = () => desenharCfg();
 $('cfgInv').oninput = e => { const el = e.target; if (el.dataset.i == null) return; cfgSujo = true; cfgRascunho.investimento[el.dataset.i][el.dataset.f] = el.dataset.f === 'nome' ? el.value : num(el.value); $('cfgInvTotal').textContent = eur(cfgRascunho.investimento.reduce((a, i) => a + num(i.valor), 0)); };
 $('cfgRolos').onclick = e => { const i = e.target.dataset.rdel; if (i == null) return;
   const r = cfgRascunho.rolos[i]; if (S.servicos.some(s => s.roloId === r.id) && !confirm(`O ${r.nome} está usado em serviços. Esses serviços mantêm o custo por foto que tinham. Remover?`)) return;
   cfgRascunho.rolos.splice(i, 1); cfgSujo = true; desenharCfg(); };
 $('cfgInv').onclick = e => { const i = e.target.dataset.idel; if (i == null) return; cfgRascunho.investimento.splice(i, 1); cfgSujo = true; desenharCfg(); };
-$('addRolo').onclick = () => { cfgRascunho.rolos.push({ id: uid(), nome: 'Novo rolo', preco: 0, fotos: 1400, iniciais: 0 }); cfgSujo = true; desenharCfg(); };
+$('addRolo').onclick = () => { cfgRascunho.rolos.push({ id: uid(), nome: 'Rolo 10x15', tamanho: '10x15', preco: 0, fotos: 700, iniciais: 1 }); cfgSujo = true; desenharCfg(); };
 $('addInv').onclick = () => { cfgRascunho.investimento.push({ id: uid(), nome: '', valor: 0 }); cfgSujo = true; desenharCfg(); };
 $('cfgPacotes').oninput = e => { const el = e.target; if (el.dataset.p == null) return; cfgSujo = true; cfgRascunho.pacotes[el.dataset.p][el.dataset.f] = ['nome', 'inclui'].includes(el.dataset.f) ? el.value : num(el.value); };
 $('cfgPacotes').onclick = e => { const i = e.target.dataset.pdel; if (i == null) return; cfgRascunho.pacotes.splice(i, 1); cfgSujo = true; desenharCfg(); };
@@ -2473,7 +2528,6 @@ $('guardarCfg').onclick = async () => {
   c.empresa = Object.fromEntries(Object.entries(c.empresa).map(([k, v]) => [k, k === '_limpo' ? v : String(v || '').trim()])); if (!c.empresa.nome) c.empresa.nome = 'MemoryBox';
   c.condicoes = String(c.condicoes || '').trim();
   for (const [id, , def] of MSG_DEF) { const t = String(c.mensagens[id] ?? '').trim(); if (!t || t === def) delete c.mensagens[id]; else c.mensagens[id] = t; }
-  if (!c.rolos.length) return toast('Precisas de pelo menos um rolo', 'erro');
   await guardarConfig(c); cfgSujo = false; renderConfig(); toast('Configuração guardada');
 };
 
@@ -2493,7 +2547,7 @@ $('fileImport').onchange = async e => {
 $('btnCsv').onclick = () => {
   const C = calcular(), P = S.config.pessoas, f = n => (Number(n) || 0).toFixed(2).replace('.', ',');
   const cab = ['Estado', 'Data', 'Evento / Cliente', 'Pacote', 'Telefone', 'Recebido (€)', 'Já recebido (€)', 'Falta receber (€)', 'Nº fotos', 'Rolo', 'Custo/foto (€)', 'Custo fotos (€)', 'Localidade', 'Km (ida)', 'Carro', 'Deslocações', 'Custo deslocação (€)', 'Lucro do serviço (€)', 'Margem', 'Quero abater (€)', 'Abate real (€)', 'Fica para dividir (€)', P[0] + ' (€)', P[1] + ' (€)'];
-  const linhas = C.ordem.map(s => { const L = C.linhas[s.id]; return [etiqueta(s).txt, dataPT(s.data), s.evento, s.pacoteNome || '', s.telefone || '', f(s.recebido), f(estadoDe(s) === 'confirmado' ? pagoDe(s) : 0), f(L.receber), s.fotos, L.rolo?.nome || s.roloNome || '', (L.cf).toFixed(4).replace('.', ','), f(L.custo), s.localidade || '', s.km ? String(s.km).replace('.', ',') : '', s.carroNome || '', s.km ? (s.deslocacoes || 1) : '', f(L.desl), f(L.lucro), pct(L.margem), f(s.abater), f(L.abateReal), f(L.dividir), f(L.p1), f(L.p2)]; });
+  const linhas = C.ordem.map(s => { const L = C.linhas[s.id]; return [etiqueta(s).txt, dataPT(s.data), s.evento, s.pacoteNome || '', s.telefone || '', f(s.recebido), f(estadoDe(s) === 'confirmado' ? pagoDe(s) : 0), f(L.receber), s.fotos, L.roloTxt, (L.cf).toFixed(4).replace('.', ','), f(L.custo), s.localidade || '', s.km ? String(s.km).replace('.', ',') : '', s.carroNome || '', s.km ? (s.deslocacoes || 1) : '', f(L.desl), f(L.lucro), pct(L.margem), f(s.abater), f(L.abateReal), f(L.dividir), f(L.p1), f(L.p2)]; });
   linhas.push(['TOTAIS (só confirmados)', '', '', '', '', f(C.T.recebido), '', f(C.T.receber), C.T.fotos, '', '', f(C.T.custo), '', '', '', '', f(C.T.desl), f(C.T.lucro), pct(C.T.margem), '', f(C.T.abate), f(C.T.dividir), f(C.T.p1), f(C.T.p2)]);
   const csv = '﻿' + [cab, ...linhas].map(l => l.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
   descarregar(`memorybox-servicos-${hoje()}.csv`, csv, 'text/csv;charset=utf-8');
