@@ -245,7 +245,7 @@ function exportarSheets() {
   const pags = [];
   servicos.filter(conta).forEach(s => {
     if ((s.pagamentos || []).length) s.pagamentos.forEach(x => pags.push([dataPT(x.data || s.data), s.evento || '', r2(n(x.valor)), r2(n(x.p1)), r2(n(x.p2)), r2(n(x.inv)), r2(n(x.fundo))]));
-    else if (n(s.pago)) pags.push([dataPT(s.data), s.evento || '', r2(n(s.pago)), '', '', r2(n(s.abater)), '']);
+    else if (n(s.pago)) { const ab = Math.min(n(s.abater), n(s.pago)), meio = r2((n(s.pago) - ab) / 2); pags.push([dataPT(s.data), s.evento || '', r2(n(s.pago)), meio, meio, r2(ab), '']); }
   });
   escrever_(ss, 'Pagamentos', ['Data', 'Serviço', 'Valor (€)', P[0] + ' (€)', P[1] + ' (€)', 'Investimento (€)', 'Fundo de maneio (€)'], pags, [90, 220, 90, 90, 90, 110, 130]);
 
