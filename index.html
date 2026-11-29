@@ -323,14 +323,14 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
     <div id="r-avisos"></div>
     <div id="r-atencao"></div>
     <div class="card hero">
-      <div class="lbl">Lucro dos serviços</div>
+      <div class="lbl">Lucro (recebido − gastos)</div>
       <div class="big" id="r-lucro">0 €</div>
       <div class="sub" id="r-lucro-sub"></div>
     </div>
     <div class="grid">
       <div class="stat"><div class="lbl">Já recebido</div><div class="val" id="r-recebido"></div></div>
       <div class="stat"><div class="lbl">Total de fotos</div><div class="val" id="r-fotos"></div></div>
-      <div class="stat"><div class="lbl">Custo das fotos</div><div class="val" id="r-custo"></div></div>
+      <div class="stat"><div class="lbl">Gastos</div><div class="val" id="r-custo"></div><small id="r-gastos-det" style="display:block;font-size:11px;color:var(--muted,#7a6d80);margin-top:2px"></small></div>
       <div class="stat"><div class="lbl">Margem</div><div class="val" id="r-margem"></div></div>
       <div class="stat"><div class="lbl">Deslocações</div><div class="val" id="r-desl"></div></div>
       <div class="stat"><div class="lbl">Km percorridos</div><div class="val" id="r-km"></div></div>
@@ -769,8 +769,13 @@ function calcular() {
     T.recebido += pago; T.valor += recebido; T.fotos += fotos; T.custo += custo; T.desl += desl; T.km += num(s.km) * 2 * (num(s.deslocacoes) || 1) * (s.km ? 1 : 0); T.lucro += lucro;
     T.abate += abateReal; T.dividir += dividir; T.p1 += L.p1; T.p2 += L.p2; T.fundo = (T.fundo || 0) + fundo;
   }
-  T.margem = T.valor ? T.lucro / T.valor : 0;
   const compras = S.compras.reduce((a, c) => ({ total: a.total + num(c.total), p1: a.p1 + num(c.p1), p2: a.p2 + num(c.p2) }), { total: 0, p1: 0, p2: 0 });
+  // Lucro a sério: só o dinheiro que já entrou, menos tudo o que se gastou (investimento inicial, compras — seja quem for que pagou — e deslocações já feitas)
+  const hj = hoje();
+  T.deslFeitas = r2(ordem.reduce((a, s) => a + (linhas[s.id].conta && s.data && s.data <= hj ? linhas[s.id].desl : 0), 0));
+  T.gastos = r2(investimento + compras.total + T.deslFeitas);
+  T.lucro = r2(T.recebido - T.gastos);
+  T.margem = T.recebido ? T.lucro / T.recebido : 0;
   return { investimento, recuperado: T.abate, falta: Math.max(0, r2(investimento - T.abate)), T, linhas, ordem, compras };
 }
 
@@ -800,18 +805,28 @@ function renderExtrasResumo(C) {
   desenharGrafico(C);
   renderAtencao(C);
 }
+// Dinheiro por mês: recebido pela data de cada pagamento; gastos = compras do mês + deslocações dos eventos já feitos
+function fluxoMensal(C) {
+  const porMes = {}, hj = hoje(), M = k => (porMes[k] = porMes[k] || { rec: 0, gas: 0, luc: 0, n: 0 });
+  for (const s of C.ordem) { const L = C.linhas[s.id]; if (!L.conta) continue;
+    if (s.data) { M(s.data.slice(0, 7)).n++; if (s.data <= hj) M(s.data.slice(0, 7)).gas += L.desl; }
+    if (L.comPag) for (const x of s.pagamentos) { const d = x.data || s.data || hj; M(d.slice(0, 7)).rec += num(x.valor); }
+    else if (L.pago) M((s.data || hj).slice(0, 7)).rec += L.pago; }
+  for (const c of S.compras) M((c.data || hj).slice(0, 7)).gas += num(c.total);
+  for (const k in porMes) { const x = porMes[k]; x.rec = r2(x.rec); x.gas = r2(x.gas); x.luc = r2(x.rec - x.gas); }
+  return porMes;
+}
 function dadosMensais(C) {
-  const porMes = {};
-  for (const s of C.ordem) { if (!C.linhas[s.id].conta || !s.data) continue; const k = s.data.slice(0, 7); porMes[k] = porMes[k] || { rec: 0, luc: 0, n: 0 }; porMes[k].rec += num(s.recebido); porMes[k].luc += C.linhas[s.id].lucro; porMes[k].n++; }
+  const porMes = fluxoMensal(C);
   const ks = Object.keys(porMes).sort(); if (!ks.length) return [];
   const agora = hoje().slice(0, 7), fim = ks[ks.length - 1] > agora ? ks[ks.length - 1] : agora;
   const meses = []; let [a, m] = fim.split('-').map(Number);
-  for (let i = 0; i < 12; i++) { const k = `${a}-${String(m).padStart(2, '0')}`; meses.unshift({ k, a, m, ...(porMes[k] || { rec: 0, luc: 0, n: 0 }) }); if (k <= ks[0] && i >= 5) break; if (--m === 0) { m = 12; a--; } }
+  for (let i = 0; i < 12; i++) { const k = `${a}-${String(m).padStart(2, '0')}`; meses.unshift({ k, a, m, ...(porMes[k] || { rec: 0, gas: 0, luc: 0, n: 0 }) }); if (k <= ks[0] && i >= 5) break; if (--m === 0) { m = 12; a--; } }
   return meses;
 }
 function graficoBarras(d, idG, idTip) {
   const W = 340, H = 190, top = 10, bot = 24, left = 40, right = 6, ph = H - top - bot;
-  const max = Math.max(1, ...d.map(x => Math.max(x.rec, x.luc)));
+  const max = Math.max(1, ...d.map(x => Math.max(x.rec, x.luc)));  // lucro negativo não desenha barra (aparece no texto)
   const passo = [10, 20, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(p => max / p <= 4) || 20000, topo = Math.ceil(max / passo) * passo;
   const y = v => top + ph - Math.max(0, v) / topo * ph, gw = (W - left - right) / d.length, bw = Math.min(14, (gw - 6) / 2);
   let g = '';
@@ -824,14 +839,14 @@ function graficoBarras(d, idG, idTip) {
       <text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="10" fill="#7a6d80">${MESES[x.m - 1]}</text></g>`; });
   $(idG).innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recebido e lucro por mês">${g}<line x1="${left}" x2="${W - right}" y1="${top + ph}" y2="${top + ph}" stroke="#cfc4cc"/><rect id="${idG}Sel" x="0" y="${top}" width="0" height="${ph}" fill="#2b1d33" opacity=".06" pointer-events="none"/></svg>`;
   const mostrar = i => { const x = d[i]; $(idG + 'Sel').setAttribute('x', left + gw * i); $(idG + 'Sel').setAttribute('width', gw);
-    $(idTip).className = ''; $(idTip).innerHTML = `<b>${MESES_L[x.m - 1]} ${x.a}</b> · ${x.n} serviço${x.n === 1 ? '' : 's'} · Recebido <b>${eur(x.rec)}</b> · Lucro <b>${eur(x.luc)}</b>`; };
+    $(idTip).className = ''; $(idTip).innerHTML = `<b>${MESES_L[x.m - 1]} ${x.a}</b> · ${x.n} serviço${x.n === 1 ? '' : 's'} · Recebido <b>${eur(x.rec)}</b> · Gastos <b>${eur(x.gas || 0)}</b> · Lucro <b>${eur(x.luc)}</b>`; };
   $(idG).querySelectorAll('g[data-i]').forEach(el => { el.onclick = () => mostrar(+el.dataset.i); el.onmouseenter = () => mostrar(+el.dataset.i); });
 }
 function desenharGrafico(C) {
   const d = dadosMensais(C);
-  if (!d.length) { $('grafico').innerHTML = '<div class="hint" style="margin:0">Ainda sem serviços confirmados.</div>'; $('grafTab').innerHTML = ''; $('grafTip').textContent = ''; return; }
+  if (!d.length || !d.some(x => x.n || x.rec || x.gas)) { $('grafico').innerHTML = '<div class="hint" style="margin:0">Ainda sem serviços confirmados.</div>'; $('grafTab').innerHTML = ''; $('grafTip').textContent = ''; return; }
   graficoBarras(d, 'grafico', 'grafTip');
-  $('grafTab').innerHTML = `<table class="tab"><tr><th>Mês</th><th>Serviços</th><th>Recebido</th><th>Lucro</th></tr>${[...d].reverse().filter(x => x.n).map(x => `<tr><td>${MESES[x.m - 1]} ${x.a}</td><td>${x.n}</td><td>${eur(x.rec)}</td><td>${eur(x.luc)}</td></tr>`).join('')}</table>`;
+  $('grafTab').innerHTML = `<table class="tab"><tr><th>Mês</th><th>Recebido</th><th>Gastos</th><th>Lucro</th></tr>${[...d].reverse().filter(x => x.n || x.rec || x.gas).map(x => `<tr><td>${MESES[x.m - 1]} ${x.a}</td><td>${eur(x.rec)}</td><td>${eur(x.gas || 0)}</td><td>${eur(x.luc)}</td></tr>`).join('')}</table><div class="hint">O investimento inicial não entra nos meses — é descontado no lucro total lá em cima.</div>`;
 }
 
 // ── DESENHAR ──
@@ -841,12 +856,13 @@ function render() {
   // Resumo
   $('r-lucro').textContent = eur(C.T.lucro);
   const nAtivos = S.servicos.filter(ativo).length;
-  $('r-lucro-sub').textContent = `${nAtivos} serviço${nAtivos === 1 ? '' : 's'} · margem ${pct(C.T.margem)}`;
+  $('r-lucro-sub').textContent = `Recebido ${eur(C.T.recebido)} − gastos ${eur(C.T.gastos)}`;
   $('r-receber').textContent = eur(C.T.receber);
   $('r-orc').textContent = C.T.orc;
   $('r-recebido').textContent = eur(C.T.recebido);
   $('r-fotos').textContent = C.T.fotos.toLocaleString('pt-PT');
-  $('r-custo').textContent = eur(C.T.custo);
+  $('r-custo').textContent = eur(C.T.gastos);
+  $('r-gastos-det').textContent = `investimento ${eur(C.investimento)} · compras ${eur(C.compras.total)} · deslocações ${eur(C.T.deslFeitas)}`;
   $('r-margem').textContent = pct(C.T.margem);
   $('r-desl').textContent = eur(C.T.desl);
   $('r-km').textContent = Math.round(C.T.km).toLocaleString('pt-PT') + ' km';
@@ -880,7 +896,7 @@ function render() {
       <div style="margin-top:6px"><span class="estado ${et.cls}">${et.txt}</span>${L.receber ? ` <span class="chip warn" style="margin-left:4px">Falta receber ${eur(L.receber)}</span>` : ''}</div>
       <div class="m">${dataPT(s.data)}${s.hora ? ' ' + s.hora : ''} · ${num(s.fotos).toLocaleString('pt-PT')} fotos · ${esc(L.rolo ? L.rolo.nome : (s.roloNome || 'sem rolo'))}${s.localidade ? ` · 📍 ${esc(s.localidade)}${num(s.km) ? ' ' + fmtKm(s).split(' · ')[0] : ''}` : ''}</div>
       <div class="chips">
-        <span class="chip ok">Lucro ${eur(L.lucro)} · ${pct(L.margem)}</span>
+        <span class="chip ok">Lucro previsto ${eur(L.lucro)}</span>
         ${s.pacoteNome ? `<span class="chip">📦 ${esc(s.pacoteNome)}</span>` : ''}
         ${L.desl ? `<span class="chip">⛽ ${eur(L.desl)}</span>` : ''}
         ${L.abateReal ? `<span class="chip warn">Abate ${eur(L.abateReal)}</span>` : ''}
@@ -1390,36 +1406,38 @@ function renderRelatorio() {
   if (!relAno || !anos.includes(relAno)) relAno = anoAtual;
   $('relAnos').innerHTML = anos.slice(0, 5).map(a => `<button data-ano="${a}" class="${a === relAno ? 'on' : ''}">${a}</button>`).join('');
   const doAno = a => C.ordem.filter(s => C.linhas[s.id].conta && (s.data || '').startsWith(a + '-'));
-  const somar = l => l.reduce((t, s) => ({ n: t.n + 1, rec: t.rec + num(s.recebido), luc: t.luc + C.linhas[s.id].lucro, desc: t.desc + num(s.descontoValor), fotos: t.fotos + num(s.fotos) }), { n: 0, rec: 0, luc: 0, desc: 0, fotos: 0 });
-  const lista = doAno(relAno), A = somar(lista), B = somar(doAno(relAno - 1));
-  const meses = Array.from({ length: 12 }, (_, i) => ({ a: relAno, m: i + 1, k: `${relAno}-${String(i + 1).padStart(2, '0')}`, rec: 0, luc: 0, n: 0 }));
-  for (const s of lista) { const x = meses[+s.data.slice(5, 7) - 1]; x.rec += num(s.recebido); x.luc += C.linhas[s.id].lucro; x.n++; }
+  const FM = fluxoMensal(C), mesesDe = a => Array.from({ length: 12 }, (_, i) => { const k = `${a}-${String(i + 1).padStart(2, '0')}`; return { a, m: i + 1, k, rec: 0, gas: 0, luc: 0, ...(FM[k] || {}), n: 0 }; });
+  const somar = (l, ms) => { const t = l.reduce((t, s) => ({ n: t.n + 1, desc: t.desc + num(s.descontoValor), fotos: t.fotos + num(s.fotos) }), { n: 0, desc: 0, fotos: 0 });
+    t.rec = r2(ms.reduce((a, x) => a + x.rec, 0)); t.gas = r2(ms.reduce((a, x) => a + x.gas, 0)); t.luc = r2(t.rec - t.gas); return t; };
+  const lista = doAno(relAno), meses = mesesDe(relAno), A = somar(lista, meses), B = somar(doAno(relAno - 1), mesesDe(relAno - 1));
+  for (const s of lista) meses[+s.data.slice(5, 7) - 1].n++;
   const resp = S.servicos.filter(s => (s.respostaEm || '').startsWith(relAno + '-')), aceites = resp.filter(s => s.orcFase === 'aceite').length, recus = resp.filter(s => s.orcFase === 'recusado').length;
   const melhor = [...meses].sort((a, b) => b.rec - a.rec)[0];
   const comp = (a, b) => b > 0 ? `<small class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round((a - b) / b * 100))}% vs ${relAno - 1}</small>` : `<small>&nbsp;</small>`;
-  const pac = {}; for (const s of lista) { const k = s.pacoteNome || 'Sem pacote'; pac[k] = pac[k] || { n: 0, rec: 0 }; pac[k].n++; pac[k].rec += num(s.recebido); }
+  const pac = {}; for (const s of lista) { const k = s.pacoteNome || 'Sem pacote'; pac[k] = pac[k] || { n: 0, rec: 0 }; pac[k].n++; pac[k].rec += C.linhas[s.id].pago; }
   const futuros = lista.filter(s => s.data > hoje()).length;
-  $('relCorpo').innerHTML = !A.n ? `<div class="empty">Sem serviços confirmados em ${relAno}.</div>` : `
+  $('relCorpo').innerHTML = !A.n && !A.rec && !A.gas ? `<div class="empty">Sem serviços confirmados em ${relAno}.</div>` : `
     <div class="kpis">
-      <div class="stat"><div class="lbl">Faturado</div><div class="val">${eur(A.rec)}</div>${comp(A.rec, B.rec)}</div>
-      <div class="stat"><div class="lbl">Lucro</div><div class="val">${eur(A.luc)}</div>${comp(A.luc, B.luc)}</div>
+      <div class="stat"><div class="lbl">Recebido</div><div class="val">${eur(A.rec)}</div>${comp(A.rec, B.rec)}</div>
+      <div class="stat"><div class="lbl">Lucro</div><div class="val">${eur(A.luc)}</div><small>gastos ${eur(A.gas)}</small></div>
       <div class="stat"><div class="lbl">Eventos</div><div class="val">${A.n}</div>${comp(A.n, B.n)}</div>
-      <div class="stat"><div class="lbl">Média por evento</div><div class="val">${eur(A.rec / A.n)}</div><small>lucro ${eur(A.luc / A.n)}</small></div>
+      <div class="stat"><div class="lbl">Média por evento</div><div class="val">${eur(A.n ? A.rec / A.n : 0)}</div><small>recebido</small></div>
       <div class="stat"><div class="lbl">Margem</div><div class="val">${pct(A.rec ? A.luc / A.rec : 0)}</div><small>${fotosN(A.fotos)} fotos</small></div>
       <div class="stat"><div class="lbl">Orçamentos aceites</div><div class="val">${aceites + recus ? pct(aceites / (aceites + recus)) : '—'}</div><small>${aceites} aceites · ${recus} recusados</small></div>
       <div class="stat"><div class="lbl">Descontos dados</div><div class="val">${eur(A.desc)}</div><small>&nbsp;</small></div>
       <div class="stat"><div class="lbl">Melhor mês</div><div class="val" style="text-transform:capitalize">${melhor.rec ? MESES_L[melhor.m - 1] : '—'}</div><small>${melhor.rec ? eur(melhor.rec) : '&nbsp;'}</small></div>
     </div>
     ${futuros ? `<div class="hint" style="margin:-4px 4px 12px">Inclui ${futuros} evento${futuros > 1 ? 's' : ''} confirmado${futuros > 1 ? 's' : ''} que ainda ${futuros > 1 ? 'vão' : 'vai'} acontecer.</div>` : ''}
-    <div class="card"><div class="leg"><span><i style="background:#7b4fa0"></i>Faturado</span><span><i style="background:#e0607e"></i>Lucro</span></div>
+    <div class="card"><div class="leg"><span><i style="background:#7b4fa0"></i>Recebido</span><span><i style="background:#e0607e"></i>Lucro</span></div>
       <div id="relGraf"></div><div id="relTip" class="hint">Toca num mês para ver os valores.</div></div>
     <h2>Mês a mês</h2>
-    <div class="card"><table class="tab"><tr><th>Mês</th><th>Eventos</th><th>Faturado</th><th>Lucro</th><th>Média</th></tr>
-      ${meses.filter(x => x.n).map(x => `<tr><td style="text-transform:capitalize">${MESES[x.m - 1]}</td><td>${x.n}</td><td>${eur(x.rec)}</td><td>${eur(x.luc)}</td><td>${eur(x.rec / x.n)}</td></tr>`).join('')}
-      <tr><th>Total</th><th>${A.n}</th><th>${eur(A.rec)}</th><th>${eur(A.luc)}</th><th>${eur(A.rec / A.n)}</th></tr></table></div>
+    <div class="card"><table class="tab"><tr><th>Mês</th><th>Eventos</th><th>Recebido</th><th>Gastos</th><th>Lucro</th></tr>
+      ${meses.filter(x => x.n || x.rec || x.gas).map(x => `<tr><td style="text-transform:capitalize">${MESES[x.m - 1]}</td><td>${x.n}</td><td>${eur(x.rec)}</td><td>${eur(x.gas)}</td><td>${eur(x.luc)}</td></tr>`).join('')}
+      <tr><th>Total</th><th>${A.n}</th><th>${eur(A.rec)}</th><th>${eur(A.gas)}</th><th>${eur(A.luc)}</th></tr></table>
+      <div class="hint">Recebido pela data em que o dinheiro entrou. Gastos = compras do ano + deslocações. O investimento inicial (${eur(C.investimento)}) é descontado no Resumo.</div></div>
     <h2>Pacotes</h2>
     <div class="card">${Object.entries(pac).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<div class="row"><span class="k">📦 ${esc(k)}</span><span class="v">${v.n} × · ${eur(v.rec)}</span></div>`).join('')}</div>`;
-  if (A.n) graficoBarras(meses, 'relGraf', 'relTip');
+  if (A.n || A.rec || A.gas) graficoBarras(meses, 'relGraf', 'relTip');
 }
 $('relAnos').onclick = e => { const b = e.target.closest('[data-ano]'); if (b) { relAno = +b.dataset.ano; renderRelatorio(); } };
 
@@ -1989,7 +2007,7 @@ function formServico(s) {
       <div class="row"><span class="k">Custo/foto</span><span class="v">${eur4(L.cf)}</span></div>
       <div class="row"><span class="k">Custo das fotos</span><span class="v">${eur(L.custo)}</span></div>
       ${kmValidos() ? `<div class="row"><span class="k">Deslocação (${Math.round(dsl.kmTotal)} km${dsl.litros ? ' · ' + dsl.litros.toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' L' : ''})</span><span class="v">${dsl.aviso ? `<span style="color:var(--bad)">${esc(dsl.aviso)}</span>` : eur(dsl.custo)}</span></div>` : ''}
-      <div class="row"><span class="k">Lucro do serviço</span><span class="v">${eur(L.lucro)} · ${pct(L.margem)}</span></div>
+      <div class="row"><span class="k">Lucro previsto do serviço</span><span class="v">${eur(L.lucro)} · ${pct(L.margem)}</span></div>
       ${L.conta ? `<div class="row"><span class="k">Já entrou</span><span class="v">${eur(L.pago)}</span></div>
       <div class="row"><span class="k">Para o investimento</span><span class="v">${eur(L.abateReal)}</span></div>` : ''}
       <div class="row"><span class="k">Fica para dividir</span><span class="v">${eur(L.dividir)}</span></div>
