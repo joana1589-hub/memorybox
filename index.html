@@ -449,8 +449,8 @@ details.pacotes summary{font-weight:700;color:var(--ink);font-size:15px;padding:
     <h2>Orçamentos em PDF</h2>
     <div class="card">
       <label style="margin-top:0">Nome no orçamento</label><input id="cfgEmpNome" placeholder="MemoryBox">
-      <label>Contacto 1</label><input id="cfgEmpTel" placeholder="Joana Cruz – 964 816 569">
-      <label>Contacto 2</label><input id="cfgEmpTel2" placeholder="Eliana Santos – 915 759 960">
+      <label>Contacto 1</label><input id="cfgEmpTel" placeholder="Nome – telefone">
+      <label>Contacto 2</label><input id="cfgEmpTel2" placeholder="Nome – telefone">
       <div class="two"><div><label>Email</label><input id="cfgEmpEmail" type="email" inputmode="email" autocapitalize="none" placeholder="geral@…"></div>
       <div><label>Instagram / site</label><input id="cfgEmpInsta" placeholder="@memorybox"></div></div>
       <label>Frase</label><input id="cfgEmpFrase" placeholder="Capta. Imprime. Guarda.">
@@ -575,7 +575,8 @@ function toast(msg, tipo) { const t = $('toast'); t.textContent = msg; t.classNa
 // e OSRM para os km de carro. O Google Maps abre-se para ver o caminho.
 const BASE_DEFAULT = 'Casal Comba, Mealhada';
 function normCfg(c) { c.pacotes = c.pacotes || []; c.horaExtra = num(c.horaExtra); c.base = c.base || BASE_DEFAULT; c.carros = (c.carros || []).map(v => ({ comb: 'gasoleo', ...v })); c.precoComb = num(c.precoComb); c.precoAuto = c.precoAuto !== false; c.avisoFotos = c.avisoFotos == null ? 200 : num(c.avisoFotos); c.rolos.forEach(r => { if (r.iniciais == null) r.iniciais = 1; });
-  const EMP0 = { nome: 'MemoryBox', telefone: 'Joana Cruz – 964 816 569', telefone2: 'Eliana Santos – 915 759 960', email: 'memoryboxevents2026@gmail.com', insta: '', frase: 'Capta. Imprime. Guarda.' };
+  // os contactos reais ficam só na configuração (Firebase), não no código
+  const EMP0 = { nome: 'MemoryBox', telefone: '', telefone2: '', email: '', insta: '', frase: '' };
   c.empresa = { ...EMP0, ...Object.fromEntries(Object.entries(c.empresa || {}).filter(([k, v]) => String(v ?? '').trim() || !(k in EMP0) || c.empresa._limpo?.includes(k))) }; c.sinalPct = c.sinalPct == null ? 30 : num(c.sinalPct); c.validade = c.validade == null ? 15 : num(c.validade);
   c.condicoes = c.condicoes ?? ''; c.mensagens = c.mensagens || {}; return c; }
 const comPais = t => /portugal/i.test(t) ? t : t + ', Portugal';
