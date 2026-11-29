@@ -49,7 +49,7 @@ function sincronizar() {
     const querer = {};
     servicos.forEach(s => {
       const estado = s.estado || 'confirmado';
-      if (estado === 'cancelado') return;
+      if (estado === 'cancelado' || s.tipo === 'venda') return;   // vendas de impressões não vão para o calendário
       if (estado === 'orcamento' && (!INCLUIR_ORCAMENTOS || s.orcFase === 'recusado')) return;
       querer[s.id] = s;
     });

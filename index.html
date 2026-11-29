@@ -747,8 +747,7 @@ function calcular() {
     const recebido = num(s.recebido), fotos = num(s.fotos);
     const custo = fotos * cf;
     const desl = num(s.custoDesloc);
-    const lucro = recebido - custo - desl;
-    const margem = recebido ? lucro / recebido : 0;
+    const lucroPrev = r2(recebido - custo - desl);   // se receberem tudo
     const conta = ativo(s);   // orçamentos e cancelados não contam nos totais nem abatem
     // só conta o dinheiro que já entrou; cada pagamento registado leva a divisão que foi escolhida
     const pags = s.pagamentos || [], comPag = pags.length > 0;
@@ -761,7 +760,8 @@ function calcular() {
     falta = r2(falta - abateReal);
     const dividir = r2(p1 + p2);
     const receber = conta ? Math.max(0, r2(recebido - pago)) : 0;
-    const L = { rolo, cf, custo, desl, lucro, margem, pago, abateReal, dividir, p1, p2, fundo, faltaDepois: falta, conta, receber, comPag };
+    const lucro = r2(pago - custo - desl), margem = pago ? lucro / pago : 0;   // lucro do serviço: só o que já entrou
+    const L = { rolo, cf, custo, desl, lucro, lucroPrev, margem, pago, abateReal, dividir, p1, p2, fundo, faltaDepois: falta, conta, receber, comPag };
     linhas[s.id] = L;
     if (estadoDe(s) === 'orcamento') T.orc++;
     if (!conta) continue;
@@ -790,7 +790,7 @@ function renderExtrasResumo(C) {
     ? `<div class="aviso mau">⚠️ <b>${esc(x.rolo.nome)}:</b> os próximos eventos precisam de ${fotosN(x.reservadas)} fotos e só restam ${fotosN(x.restam)}. Faltam <b>${fotosN(-x.depois)} fotos</b> — compra mais rolos.</div>`
     : `<div class="aviso">⚠️ <b>${esc(x.rolo.nome)}:</b> ${x.reservadas ? `depois dos próximos eventos ficam` : 'restam'} só <b>${fotosN(x.depois)} fotos</b>. Pensa em comprar mais.</div>`).join('');
   // próximos eventos
-  const prox = C.ordem.filter(s => (s.data || '') >= h && ativo(s)).slice(0, 6);
+  const prox = C.ordem.filter(s => (s.data || '') >= h && ativo(s) && !ehVenda(s)).slice(0, 6);
   $('r-prox').innerHTML = prox.length ? prox.map(s => { const d = (s.data || '').split('-'), et = etiqueta(s), L = C.linhas[s.id];
     return `<div class="prox" data-serv="${esc(s.id)}"><div class="dt"><b>${+d[2] || ''}</b><span>${MESES[+d[1] - 1] || ''}</span></div>
       <div class="info"><div class="t">${esc(s.evento || 'Sem nome')}</div><div class="m">${s.hora ? '🕒 ' + s.hora + ' · ' : ''}${s.localidade ? '📍 ' + esc(s.localidade) + ' · ' : ''}${fotosN(num(s.fotos))} fotos${L.receber ? ' · falta ' + eur(L.receber) : ''}</div></div>
@@ -896,7 +896,7 @@ function render() {
       <div style="margin-top:6px"><span class="estado ${et.cls}">${et.txt}</span>${L.receber ? ` <span class="chip warn" style="margin-left:4px">Falta receber ${eur(L.receber)}</span>` : ''}</div>
       <div class="m">${dataPT(s.data)}${s.hora ? ' ' + s.hora : ''} · ${num(s.fotos).toLocaleString('pt-PT')} fotos · ${esc(L.rolo ? L.rolo.nome : (s.roloNome || 'sem rolo'))}${s.localidade ? ` · 📍 ${esc(s.localidade)}${num(s.km) ? ' ' + fmtKm(s).split(' · ')[0] : ''}` : ''}</div>
       <div class="chips">
-        <span class="chip ok">Lucro previsto ${eur(L.lucro)}</span>
+        <span class="chip ${L.lucro < 0 ? 'warn' : 'ok'}">Lucro ${eur(L.lucro)}${L.receber ? ` · se receber tudo ${eur(L.lucroPrev)}` : ''}</span>
         ${s.pacoteNome ? `<span class="chip">📦 ${esc(s.pacoteNome)}</span>` : ''}
         ${L.desl ? `<span class="chip">⛽ ${eur(L.desl)}</span>` : ''}
         ${L.abateReal ? `<span class="chip warn">Abate ${eur(L.abateReal)}</span>` : ''}
@@ -1049,7 +1049,8 @@ document.addEventListener('click', async e => {
 let agMes = hoje().slice(0, 7), agSel = hoje();
 const DIAS_S = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const dataLonga = iso => { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }); };
-const doDia = iso => S.servicos.filter(s => s.data === iso && estadoDe(s) !== 'cancelado').sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
+const ehVenda = s => s && s.tipo === 'venda';
+const doDia = iso => S.servicos.filter(s => s.data === iso && estadoDe(s) !== 'cancelado' && !ehVenda(s)).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
 // link para pôr no calendário do telemóvel (iPhone: ficheiro .ics; resto: Google Calendar)
 function linkCalendario(s) {
   const d = (s.data || '').replace(/-/g, ''), titulo = `MemoryBox · ${s.evento || 'Evento'}`;
@@ -1449,13 +1450,13 @@ function renderAtencao(C) {
   const linha = (ic, titulo, sub, serv, msg, txtBtn) => out.push(`<div class="att"><span class="ic">${ic}</span><div class="tx" ${serv ? `data-serv="${esc(serv)}"` : ''}>${titulo}${sub ? `<small>${sub}</small>` : ''}</div>${msg ? `<button type="button" data-msg="${esc(msg)}">💬 ${txtBtn}</button>` : ''}</div>`);
   const nome = s => esc(s.cliente || s.evento || 'Sem nome');
   // hoje e amanhã
-  for (const s of C.ordem.filter(s => ativo(s) && (s.data === h || s.data === amanha)))
+  for (const s of C.ordem.filter(s => ativo(s) && !ehVenda(s) && (s.data === h || s.data === amanha)))
     linha('📸', `<b>${s.data === h ? 'Hoje' : 'Amanhã'}:</b> ${esc(s.evento || 'evento')}`, [s.hora && 'às ' + s.hora, s.localidade && '📍 ' + esc(s.localidade)].filter(Boolean).join(' · '), s.id, s.id + ':lembrete', 'Lembrete');
   // eventos passados com dinheiro por receber
   for (const s of C.ordem.filter(s => ativo(s) && s.data && s.data < h && C.linhas[s.id].receber > 0))
-    out.push(`<div class="att"><span class="ic">💶</span><div class="tx" data-serv="${esc(s.id)}">Falta receber <b>${eur(C.linhas[s.id].receber)}</b> — ${nome(s)}<small>Evento de ${dataPT(s.data)}</small></div><button type="button" data-receber="${esc(s.id)}" style="background:#fdf0d5;color:#8a5a00">Recebi</button><button type="button" data-msg="${esc(s.id)}:falta">💬</button></div>`);
+    out.push(`<div class="att"><span class="ic">💶</span><div class="tx" data-serv="${esc(s.id)}">Falta receber <b>${eur(C.linhas[s.id].receber)}</b> — ${nome(s)}<small>${ehVenda(s) ? 'Venda de impressões' : 'Evento'} de ${dataPT(s.data)}</small></div><button type="button" data-receber="${esc(s.id)}" style="background:#fdf0d5;color:#8a5a00">Recebi</button><button type="button" data-msg="${esc(s.id)}:falta">💬</button></div>`);
   // próximos 7 dias sem sinal
-  for (const s of C.ordem.filter(s => ativo(s) && s.data > amanha && s.data <= em7 && num(s.recebido) && pagoDe(s) <= 0))
+  for (const s of C.ordem.filter(s => ativo(s) && !ehVenda(s) && s.data > amanha && s.data <= em7 && num(s.recebido) && pagoDe(s) <= 0))
     linha('⏳', `Sem sinal: ${nome(s)}`, `Evento ${dataLonga(s.data)}`, s.id, s.id + ':sinal', 'Pedir');
   // orçamentos enviados há 7 dias ou mais
   for (const s of S.servicos.filter(s => faseDe(s) === 'enviado' && diasDesde(s.enviadoEm) >= 7))
@@ -1879,9 +1880,10 @@ let vista = 'resumo';
 const EM_MAIS = ['compras', 'historico', 'config', 'clientes', 'relatorio'];
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => b.dataset.v === 'mais' ? abrirMais() : irPara(b.dataset.v));
 function abrirMais() {
-  abrirFolha(`<h3>Mais</h3><div class="mais-grid"><button data-ir="relatorio"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Relatório<small>Faturado, lucro e eventos por mês e por ano</small></span></button><button data-ir="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Clientes<small>Contactos e histórico de cada cliente</small></span></button><button data-sim><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h4"/></svg><span>Simulador<small>Distância, combustível, custos e preço a pedir</small></span></button><button data-ir="compras"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 016 0"/></svg><span>Compras<small>Rolos e outras despesas</small></span></button><button data-ir="historico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico<small>Todos os movimentos e quem os fez</small></span></button><button data-ir="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Ajustes<small>Rolos, carros, combustível, sócias, cópias</small></span></button></div>`);
+  abrirFolha(`<h3>Mais</h3><div class="mais-grid"><button data-ir="relatorio"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Relatório<small>Faturado, lucro e eventos por mês e por ano</small></span></button><button data-ir="clientes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Clientes<small>Contactos e histórico de cada cliente</small></span></button><button data-sim><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h4"/></svg><span>Simulador<small>Distância, combustível, custos e preço a pedir</small></span></button><button data-venda><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="1.5"/><path d="M4 12l4-4 4 4 3-3 5 5M8 20h8"/></svg><span>Venda de impressões<small>Fotos impressas fora dos eventos</small></span></button><button data-ir="compras"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 016 0"/></svg><span>Compras<small>Rolos e outras despesas</small></span></button><button data-ir="historico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico<small>Todos os movimentos e quem os fez</small></span></button><button data-ir="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Ajustes<small>Rolos, carros, combustível, sócias, cópias</small></span></button></div>`);
   $('sheetBody').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { fecharFolha(); irPara(b.dataset.ir); });
   $('sheetBody').querySelector('[data-sim]').onclick = () => simulador();
+  $('sheetBody').querySelector('[data-venda]').onclick = () => formVenda();
 }
 function irPara(v) {
   vista = v;
@@ -1895,7 +1897,7 @@ function irPara(v) {
   if (v === 'relatorio') renderRelatorio();
   window.scrollTo(0, 0);
 }
-$('fab').onclick = () => vista === 'servicos' ? formServico()
+$('fab').onclick = () => vista === 'servicos' ? escolherNovo()
   : vista === 'agenda' ? formServico({ data: agSel >= hoje() ? agSel : hoje(), estado: 'confirmado', pago: 0 })
   : vista === 'orcamentos' ? editorOrc()
   : formCompra();
@@ -1910,7 +1912,56 @@ function fecharFolha() { $('sheet').classList.remove('open'); $('sheetBg').style
 $('sheetBg').onclick = fecharFolha;
 $('sheetFechar').onclick = fecharFolha;
 
+function escolherNovo() {
+  abrirFolha(`<h3>O que queres registar?</h3>
+    <button class="btn block" type="button" id="nvServ" style="margin-top:8px">📸 Serviço / evento</button>
+    <button class="btn block" type="button" id="nvVenda" style="margin-top:10px">🖼️ Venda de impressões<br><small style="font-weight:400">Fotos que imprimimos para alguém, fora dos eventos</small></button>`);
+  $('nvServ').onclick = () => formServico(); $('nvVenda').onclick = () => formVenda();
+}
+function formVenda(v0) {
+  const novo = !v0 || !v0.id;
+  const v = { id: uid(), tipo: 'venda', estado: 'confirmado', data: hoje(), cliente: '', telefone: '', roloId: S.config.rolos[0]?.id || '', fotos: '', precoFoto: '', obs: '', criado: Date.now(), ...(v0 || {}) };
+  abrirFolha(`<h3>${novo ? 'Nova venda de impressões' : 'Venda de impressões'}</h3>
+    <div class="two"><div><label>Data</label><input type="date" id="vData" value="${esc(v.data)}"></div>
+    <div><label>Rolo (tamanho)</label><select id="vRolo">${S.config.rolos.map(r => `<option value="${esc(r.id)}" ${r.id === v.roloId ? 'selected' : ''}>${esc(r.nome)}</option>`).join('')}</select></div></div>
+    <div class="hint" id="vCusto"></div>
+    <div class="two"><div><label>Nº de fotos</label><input id="vFotos" inputmode="numeric" value="${esc(v.fotos)}"></div>
+    <div><label>Preço por foto (€)</label><input id="vPreco" inputmode="decimal" value="${esc(v.precoFoto === '' ? '' : fmtIn(v.precoFoto))}"></div></div>
+    <label>Para quem (opcional)</label><input id="vCli" value="${esc(v.cliente)}" placeholder="Nome">
+    <label>Telefone (opcional)</label><input id="vTel" inputmode="tel" value="${esc(v.telefone)}">
+    <label>Observação</label><input id="vObs" value="${esc(v.obs)}">
+    <div class="card" style="margin-top:12px" id="vPrev"></div>
+    ${novo ? '' : `<div id="vPags"></div>`}
+    <div class="actions">${novo ? '' : '<button class="btn del" id="vDel">Apagar</button>'}<button class="btn pri" id="vOk">${novo ? 'Guardar e registar o pagamento' : 'Guardar'}</button></div>
+    ${novo ? '' : '<button class="recebi" type="button" id="vRecebi">💶 Recebi um pagamento</button>'}`);
+  const prev = () => {
+    const r = S.config.rolos.find(x => x.id === $('vRolo').value), cf = custoFoto(r), f = num($('vFotos').value), pr = num($('vPreco').value);
+    const tot = r2(f * pr), custo = r2(f * cf), pago = novo ? 0 : pagoReal(v);
+    $('vCusto').textContent = r ? `Cada foto deste rolo fica a ${eur4(cf)} (rolo de ${eur(r.preco)} dá ${fotosN(r.fotos)} fotos — muda em Ajustes).` : '';
+    $('vPrev').innerHTML = `<div class="row"><span class="k">Total a cobrar</span><span class="v">${eur(tot)}</span></div>
+      <div class="row"><span class="k">Custo das fotos</span><span class="v">${eur(custo)}</span></div>
+      <div class="row"><span class="k">Lucro${novo ? '' : ' (com o que já entrou)'}</span><span class="v">${eur(novo ? tot - custo : pago - custo)}</span></div>
+      ${!novo && pago < tot ? `<div class="row"><span class="k">Falta receber</span><span class="v" style="color:var(--warn)">${eur(tot - pago)}</span></div>` : ''}`;
+  };
+  ['vRolo', 'vFotos', 'vPreco'].forEach(i => $(i).oninput = prev); $('vRolo').onchange = prev; prev();
+  if (!novo && $('vPags')) { const pg = v.pagamentos || []; $('vPags').innerHTML = pg.length ? `<div class="hint" style="margin-top:8px">${pg.map(x => `${dataPT(x.data)} · ${eur(x.valor)}`).join('<br>')}</div>` : ''; }
+  const recolherV = () => {
+    const f = Math.max(0, Math.round(num($('vFotos').value))), pr = num($('vPreco').value);
+    if (!f) { toast('Escreve quantas fotos', 'erro'); return null; }
+    const r = S.config.rolos.find(x => x.id === $('vRolo').value);
+    return { ...v, data: $('vData').value || hoje(), roloId: $('vRolo').value, roloNome: r?.nome || '', custoFotoGuardado: custoFoto(r), fotos: f, precoFoto: pr, recebido: r2(f * pr),
+      cliente: $('vCli').value.trim(), telefone: $('vTel').value.trim(), obs: $('vObs').value.trim(),
+      evento: 'Venda de impressões' + ($('vCli').value.trim() ? ' — ' + $('vCli').value.trim() : ''), pago: pagoReal(v) };
+  };
+  $('vOk').onclick = async () => { const reg = recolherV(); if (!reg) return; await guardar('servicos', reg); fecharFolha(); toast('Venda guardada');
+    if (novo && reg.recebido > 0) registarPagamento(reg); };
+  if (!novo) {
+    $('vRecebi').onclick = async () => { const reg = recolherV(); if (!reg) return; await guardar('servicos', reg); registarPagamento(reg); };
+    $('vDel').onclick = async () => { if (confirm('Apagar esta venda?')) { await apagar('servicos', v.id); fecharFolha(); toast('Venda apagada'); } };
+  }
+}
 function formServico(s) {
+  if (ehVenda(s)) return formVenda(s);
   const novo = !s || !s.id; s = { data: hoje(), evento: '', recebido: '', fotos: '', roloId: S.config.rolos[0]?.id || '', abater: '', obs: '', estado: 'confirmado', telefone: '',
     localidade: '', carroId: S.config.carros.length === 1 ? S.config.carros[0].id : '', deslocacoes: 1, ...(s || {}) };
   const kmEst = { local: s.localidade || '', km: s.km || 0, min: s.kmMin || null, aprox: !!s.kmAprox, nome: s.kmNome || '' };
@@ -2007,7 +2058,9 @@ function formServico(s) {
       <div class="row"><span class="k">Custo/foto</span><span class="v">${eur4(L.cf)}</span></div>
       <div class="row"><span class="k">Custo das fotos</span><span class="v">${eur(L.custo)}</span></div>
       ${kmValidos() ? `<div class="row"><span class="k">Deslocação (${Math.round(dsl.kmTotal)} km${dsl.litros ? ' · ' + dsl.litros.toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' L' : ''})</span><span class="v">${dsl.aviso ? `<span style="color:var(--bad)">${esc(dsl.aviso)}</span>` : eur(dsl.custo)}</span></div>` : ''}
-      <div class="row"><span class="k">Lucro previsto do serviço</span><span class="v">${eur(L.lucro)} · ${pct(L.margem)}</span></div>
+      <div class="row"><span class="k">Lucro do serviço (com o que já entrou)</span><span class="v">${eur(L.lucro)}${L.pago ? ' · ' + pct(L.margem) : ''}</span></div>
+      ${L.receber || !L.conta ? `<div class="row"><span class="k">Lucro se receberem tudo</span><span class="v">${eur(L.lucroPrev)}</span></div>` : ''}
+      <div class="hint" style="margin:2px 0 6px">Lucro = o que entrou − custo das fotos (nº de fotos × custo por foto do rolo) − deslocação. No fim do evento põe o nº de fotos impressas.</div>
       ${L.conta ? `<div class="row"><span class="k">Já entrou</span><span class="v">${eur(L.pago)}</span></div>
       <div class="row"><span class="k">Para o investimento</span><span class="v">${eur(L.abateReal)}</span></div>` : ''}
       <div class="row"><span class="k">Fica para dividir</span><span class="v">${eur(L.dividir)}</span></div>
